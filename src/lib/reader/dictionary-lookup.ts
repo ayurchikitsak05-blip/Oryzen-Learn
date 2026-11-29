@@ -1,11 +1,51 @@
 export const DICTIONARY_LOOKUP_TIMEOUT_MS = 4000;
 
+export type DictionarySense = {
+  partOfSpeech: string | null;
+  definition: string;
+  example: string | null;
+};
+
 export type DictionaryEntry = {
   word: string;
   phonetic: string | null;
   partOfSpeech: string | null;
   definition: string;
+  /**
+   * Up to three meanings, one per kind of word first (owner, 29 Nov 2026: a single first
+   * meaning was often unhelpful, so students saw little more than "noun").
+   */
+  senses: DictionarySense[];
 };
+
+export const MAX_SENSES = 3;
+
+/** Picks meanings: the first of each kind of word, then further ones, up to MAX_SENSES. */
+export function pickSenses(
+  meanings: ReadonlyArray<{ partOfSpeech?: string; definitions?: ReadonlyArray<{ definition?: string; example?: string; examples?: ReadonlyArray<string> }> }>,
+  clean: (value: string) => string = (value) => value.trim()
+): DictionarySense[] {
+  const rows = meanings.map((meaning) => ({
+    partOfSpeech: meaning.partOfSpeech?.trim() || null,
+    definitions: (meaning.definitions ?? [])
+      .map((item) => ({
+        definition: clean(item.definition ?? ""),
+        example: clean(item.example ?? item.examples?.[0] ?? "") || null,
+      }))
+      .filter((item) => item.definition.length > 0),
+  }));
+  const picked: DictionarySense[] = [];
+  const seen = new Set<string>();
+  const add = (partOfSpeech: string | null, item: { definition: string; example: string | null }) => {
+    const key = item.definition.toLowerCase();
+    if (seen.has(key) || picked.length >= MAX_SENSES) return;
+    seen.add(key);
+    picked.push({ partOfSpeech, definition: item.definition, example: item.example });
+  };
+  for (const row of rows) if (row.definitions[0]) add(row.partOfSpeech, row.definitions[0]);
+  for (const row of rows) for (const item of row.definitions.slice(1)) add(row.partOfSpeech, item);
+  return picked;
+}
 
 export type DictionaryLookupStatus = "ready" | "missing" | "timeout" | "error";
 
@@ -72,20 +112,21 @@ async function lookupFreeDictionary(
   if (!response.ok) return "error";
   const payload = (await response.json()) as Array<{
     phonetic?: string;
+    phonetics?: Array<{ text?: string }>;
     meanings?: Array<{
       partOfSpeech?: string;
-      definitions?: Array<{ definition?: string }>;
+      definitions?: Array<{ definition?: string; example?: string }>;
     }>;
   }>;
   const first = payload[0];
-  const meaning = first?.meanings?.[0];
-  const definition = meaning?.definitions?.[0]?.definition?.trim();
-  if (!definition) return "missing";
+  const senses = pickSenses(payload.flatMap((entry) => entry.meanings ?? []));
+  if (senses.length === 0) return "missing";
   return {
     word,
-    phonetic: first.phonetic ?? null,
-    partOfSpeech: meaning?.partOfSpeech ?? null,
-    definition,
+    phonetic: first?.phonetic ?? first?.phonetics?.find((item) => item.text)?.text ?? null,
+    partOfSpeech: senses[0].partOfSpeech,
+    definition: senses[0].definition,
+    senses,
   };
 }
 
@@ -103,17 +144,17 @@ async function lookupWiktionary(
   const payload = (await response.json()) as {
     en?: Array<{
       partOfSpeech?: string;
-      definitions?: Array<{ definition?: string }>;
+      definitions?: Array<{ definition?: string; examples?: string[] }>;
     }>;
   };
-  const meaning = payload.en?.[0];
-  const definition = stripMarkup(meaning?.definitions?.[0]?.definition ?? "");
-  if (!definition) return "missing";
+  const senses = pickSenses(payload.en ?? [], stripMarkup);
+  if (senses.length === 0) return "missing";
   return {
     word,
     phonetic: null,
-    partOfSpeech: meaning?.partOfSpeech ?? null,
-    definition,
+    partOfSpeech: senses[0].partOfSpeech,
+    definition: senses[0].definition,
+    senses,
   };
 }
 

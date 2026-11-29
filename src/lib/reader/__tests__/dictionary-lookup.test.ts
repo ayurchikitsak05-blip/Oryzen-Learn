@@ -79,3 +79,18 @@ describe("dictionary lookup", () => {
     expect(missing.status).toBe("missing");
   });
 });
+
+describe("several meanings (owner, 29 Nov 2026)", () => {
+  it("shows the first meaning of each kind of word, then more, up to three, with examples", async () => {
+    const { pickSenses } = await import("../dictionary-lookup");
+    const senses = pickSenses([
+      { partOfSpeech: "noun", definitions: [{ definition: "A push or pull.", example: "The force of the wind." }, { definition: "Strength." }] },
+      { partOfSpeech: "verb", definitions: [{ definition: "To make someone do something." }] },
+    ]);
+    expect(senses).toEqual([
+      { partOfSpeech: "noun", definition: "A push or pull.", example: "The force of the wind." },
+      { partOfSpeech: "verb", definition: "To make someone do something.", example: null },
+      { partOfSpeech: "noun", definition: "Strength.", example: null },
+    ]);
+  });
+});

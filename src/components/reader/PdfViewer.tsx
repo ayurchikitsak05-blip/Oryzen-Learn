@@ -76,6 +76,8 @@ import {
   isBlankAskQuestion,
 } from "@/lib/ai/ask-my-book";
 import TransformDialog from "@/components/reader/TransformDialog";
+import { StudyScopeBar, StudySheet } from "@/components/reader/StudyScope";
+import { bookScope, chapterScope, pageScope, type StudyScope } from "@/lib/reader/study-scope";
 import { SprintDock } from "@/components/sprint/SprintDock";
 import {
   activeSession,
@@ -226,6 +228,7 @@ export default function PdfViewer({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [transformOpen, setTransformOpen] = useState(false);
+  const [studyScope, setStudyScope] = useState<StudyScope | null>(null);
   const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
 
   const pinchScrollRef = useRef<{ left: number; top: number } | null>(null);
@@ -1637,10 +1640,24 @@ export default function PdfViewer({
         </p>
       ) : null}
 
-      {documentReady && !lensText?.trim() && !workspaceOpen ? (
-        <p data-testid="select-text-first" className="px-3 pt-1 text-xs text-muted">
-          Select text first to explain, illustrate, tell a story, revise, or save a highlight.
-        </p>
+      {documentReady && activeDoc && !workspaceOpen ? (
+        <StudyScopeBar
+          disabled={aiLoading || activeDoc.chunks.length === 0}
+          onPick={(kind) => {
+            const scope =
+              kind === "page"
+                ? pageScope(activeDoc, activePage)
+                : kind === "chapter"
+                  ? chapterScope(activeDoc, activePage)
+                  : bookScope(activeDoc, activeDoc.title);
+            if (!scope) {
+              setUploadStatus("This page has no readable text to study. Try another page.");
+              return;
+            }
+            setSelectionUi(null);
+            setStudyScope(scope);
+          }}
+        />
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -1706,6 +1723,21 @@ export default function PdfViewer({
                   onPageGeometry={handlePageGeometry}
                   onAddMark={handleAddMark}
                   onAddNote={handleAddMarginNote}
+                  onStudyText={(kind, text, chunk) => {
+                    if (!activeDoc) return;
+                    setSelectionUi(null);
+                    if (kind === "sentence") {
+                      void handleTriggerLens("explain", chunk, text);
+                      return;
+                    }
+                    setStudyScope({
+                      kind: "paragraph",
+                      label: "This paragraph",
+                      text,
+                      pageNumber: chunk.page_number || activePage,
+                      pages: { from: chunk.page_number || activePage, to: chunk.page_number || activePage },
+                    });
+                  }}
                   onSelection={(chunk, selection) => {
                     if (!activeDoc) return;
                     const manual = selection?.text?.replace(/\s+/g, " ").trim() ?? "";
@@ -1952,6 +1984,20 @@ export default function PdfViewer({
           notes={marginNotes}
           onJump={handleGoToPage}
           onClose={() => setAnnotationsOpen(false)}
+        />
+      ) : null}
+      {studyScope && activeDoc ? (
+        <StudySheet
+          scope={studyScope}
+          busy={aiLoading}
+          onClose={() => setStudyScope(null)}
+          onChoose={(lens) => {
+            const scope = studyScope;
+            setStudyScope(null);
+            const chunk =
+              activeDoc.chunks.find((item) => item.page_number === scope.pageNumber) ?? activeDoc.chunks[0] ?? null;
+            void handleTriggerLens(lens, chunk, scope.text);
+          }}
         />
       ) : null}
       <TransformDialog

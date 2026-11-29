@@ -4,6 +4,27 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-11-29 · PDF reader: real word meanings, and study a paragraph, page, chapter or whole book in one tap
+
+**Owner (29 Nov):** "If we click on any word, it shows only whether it is a noun or pronoun… we need to understand the meaning." Also: the paragraph or chapter can't be selected to make notes; there should be an easy, visible way to pick a paragraph, chapter or the whole book, then see the illustrative, story or simple versions. And a short summary of the whole book, like Google NotebookLM.
+
+**Changed:**
+- **Tapping a word** now shows up to three meanings, each with an example sentence when the dictionary has one and the kind of word in plain terms (for example "noun · thing word"). Little common words (the, it, of…) no longer trigger a dictionary lookup. Two buttons sit under every meaning:
+  - **Explain in this sentence** explains the word's sentence from the book. It also covers subject terms the everyday dictionary doesn't know.
+  - **Study this paragraph** picks the whole paragraph for the student, using the PDF's line spacing; otherwise it takes a few sentences around the word.
+- **"Study without selecting" bar** under the reader toolbar, with three buttons: **This page**, **Chapter**, **Whole book**. Each opens a sheet with plainly named choices:
+  - Chapter or whole book: Chapter notes / Book summary (leads), Explain simply, Illustrate, Story, Test me.
+  - Paragraph or page: Explain simply (leads), Illustrate, Story, Revision notes, Test me, Save to My Notes.
+  - Every answer can still be saved to My Notes.
+- **Chapters:** books with a contents list use it. Books without one use the section headings in the text, or else the whole document counts as one chapter. Before this, the reader treated each page as its own chapter.
+- **Book summary (NotebookLM-style):** made from a short sample of every chapter, so it covers the whole book, not just the start.
+
+**AI cost:** each tap is one normal study answer. The text sent is capped (paragraph 1,500, page 3,500, chapter 5,000, whole book 6,000 characters) by taking part of every page or chapter. Answers are saved, so the same book summary or chapter notes open instantly the next time without a new AI call. Word meanings use the free dictionary, as before.
+
+**Checked:** 740 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check clean. In a local phone-size browser: the bar shows; Whole book opens the sheet and sends about 5,800 characters from all 6 pages; tapping "joule" shows 3 meanings and both buttons; "Study this paragraph" opens the sheet with the paragraph.
+
+---
+
 ## 2026-11-29 · Sign-up page: honest wording and a friendly "too many tries" message
 
 **What was wrong:** under "Create account" the page said "No confirmation email", which isn't true if Supabase asks a new student to confirm their email. When Supabase limits sign-ups or emails (for example after several colleagues signed up in a few minutes), students saw Supabase's raw words, such as "email rate limit exceeded".

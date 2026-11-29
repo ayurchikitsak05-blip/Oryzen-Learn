@@ -8,6 +8,7 @@ import {
   type DictionaryLookupStatus,
 } from "@/lib/reader/dictionary-lookup";
 import { marksOnSurface, selectionOffsetsInPassage } from "@/lib/reader/highlight-anchor";
+import { isCommonWord, paragraphAround, sentenceAround } from "@/lib/reader/study-scope";
 import type { PdfTextRun } from "@/lib/reader/pdf-text-layer";
 
 export type ReaderMarkKind = "highlight" | "underline";
@@ -24,7 +25,21 @@ interface LookupAnchor {
   word: string;
   top: number;
   left: number;
+  /** Where the word sits in the page text, for "explain this sentence" and "study this paragraph". */
+  offset?: number;
 }
+
+const KIND_OF_WORD: Record<string, string> = {
+  noun: "thing",
+  verb: "action",
+  adjective: "describes",
+  adverb: "how",
+  pronoun: "stands for",
+  preposition: "linking",
+  conjunction: "joining",
+  interjection: "exclaim",
+  determiner: "pointing",
+};
 
 export interface SelectionToolbarState {
   top: number;
@@ -46,6 +61,10 @@ export interface PassageTextProps {
   onExplain: (selectedText: string) => void;
   onAddNote: (quote: string, note: string) => void;
   onSelectionChange?: (selection: SelectionToolbarState | null) => void;
+  /** Explain the sentence a tapped word is in, using the book (owner, 29 Nov 2026). */
+  onExplainSentence?: (sentence: string) => void;
+  /** Open the study choices for the paragraph a tapped word is in. */
+  onStudyParagraph?: (paragraph: string) => void;
 }
 
 function plainOffsets(
@@ -102,18 +121,24 @@ export const WORD_LOOKUP_DELAY_MS = 320;
 function WordLookupPopup({
   anchor,
   onClose,
+  onExplainSentence,
+  onStudyParagraph,
 }: {
   anchor: LookupAnchor;
   onClose: () => void;
+  onExplainSentence?: () => void;
+  onStudyParagraph?: () => void;
 }) {
+  const common = isCommonWord(anchor.word);
   const [entry, setEntry] = useState<DictionaryEntry | null>(null);
-  const [status, setStatus] = useState<"loading" | DictionaryLookupStatus>("loading");
+  const [status, setStatus] = useState<"loading" | DictionaryLookupStatus>(common ? "missing" : "loading");
   const [attempt, setAttempt] = useState(0);
   const popupWidth =
-    typeof window === "undefined" ? 288 : Math.min(288, window.innerWidth - 24);
-  const showBelow = typeof window === "undefined" ? false : anchor.top < 140;
+    typeof window === "undefined" ? 320 : Math.min(320, window.innerWidth - 24);
+  const showBelow = typeof window === "undefined" ? false : anchor.top < 300;
 
   useEffect(() => {
+    if (common) return;
     const controller = new AbortController();
     setStatus("loading");
     setEntry(null);
@@ -135,7 +160,13 @@ function WordLookupPopup({
       });
 
     return () => controller.abort();
-  }, [anchor.word, attempt]);
+  }, [anchor.word, attempt, common]);
+
+  const senses = entry?.senses?.length
+    ? entry.senses
+    : entry
+      ? [{ partOfSpeech: entry.partOfSpeech, definition: entry.definition, example: null }]
+      : [];
 
   return (
     <div
@@ -143,9 +174,9 @@ function WordLookupPopup({
       aria-label={`Meaning of ${anchor.word}`}
       data-testid="reader-dictionary-dialog"
       data-status={status}
-      className="surface-card fixed z-50 p-4 text-left shadow-[0_16px_40px_-24px_rgba(32,36,43,0.45)]"
+      className="surface-card fixed z-50 max-h-[min(70vh,28rem)] overflow-y-auto p-4 text-left shadow-[0_16px_40px_-24px_rgba(32,36,43,0.45)]"
       style={{
-        top: showBelow ? anchor.top + 16 : Math.max(12, anchor.top - 12),
+        top: showBelow ? anchor.top + 24 : Math.max(12, anchor.top - 12),
         left:
           typeof window === "undefined"
             ? anchor.left
@@ -156,12 +187,8 @@ function WordLookupPopup({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-display text-sm text-heading">
-            {anchor.word}
-          </p>
-          {entry?.phonetic && (
-            <p className="text-xs text-muted">{entry.phonetic}</p>
-          )}
+          <p className="font-display text-lg text-heading">{anchor.word}</p>
+          {entry?.phonetic && <p className="text-xs text-muted">{entry.phonetic}</p>}
         </div>
         <button
           type="button"
@@ -171,19 +198,35 @@ function WordLookupPopup({
           Close
         </button>
       </div>
-      <div className="mt-2 text-sm leading-relaxed text-ink" aria-live="polite">
+      <div className="mt-1 text-sm leading-relaxed text-ink" aria-live="polite">
         {status === "loading" && "Looking up this word…"}
-        {status === "ready" && entry && (
-          <>
-            {entry.partOfSpeech && (
-              <span className="mr-1 text-xs uppercase tracking-wide text-muted">
-                {entry.partOfSpeech}
-              </span>
-            )}
-            {entry.definition}
-          </>
+        {status === "ready" && (
+          <ol className="space-y-2" data-testid="reader-dictionary-senses">
+            {senses.map((sense, index) => (
+              <li key={`${index}-${sense.definition}`} className="flex gap-2">
+                <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-beige-2 text-[11px] font-semibold text-heading">
+                  {index + 1}
+                </span>
+                <span>
+                  {sense.definition}
+                  {sense.example ? (
+                    <span className="mt-0.5 block text-xs italic text-muted">“{sense.example}”</span>
+                  ) : null}
+                  {sense.partOfSpeech ? (
+                    <span className="mt-0.5 block text-[11px] text-muted">
+                      {sense.partOfSpeech}
+                      {KIND_OF_WORD[sense.partOfSpeech.toLowerCase()] ? ` · ${KIND_OF_WORD[sense.partOfSpeech.toLowerCase()]} word` : ""}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ol>
         )}
-        {status === "missing" && "No dictionary entry for this word."}
+        {status === "missing" &&
+          (common
+            ? "A common word. Tap a key term for its meaning, or use the buttons below."
+            : "This word isn't in the everyday dictionary. It may be a subject term: tap “Explain in this sentence” to understand it from your book.")}
         {status === "timeout" && "The dictionary timed out. Try again."}
         {status === "error" && "The dictionary could not be reached just now."}
       </div>
@@ -192,11 +235,35 @@ function WordLookupPopup({
           type="button"
           data-testid="reader-dictionary-retry"
           onClick={() => setAttempt((count) => count + 1)}
-          className="btn-primary mt-3 min-h-11 px-3 text-xs"
+          className="btn-ghost mt-3 min-h-11 px-3 text-xs"
         >
           Retry
         </button>
       )}
+      {onExplainSentence || onStudyParagraph ? (
+        <div className="mt-3 grid gap-2 border-t border-line pt-3">
+          {onExplainSentence ? (
+            <button
+              type="button"
+              data-testid="reader-word-explain-sentence"
+              onClick={onExplainSentence}
+              className="btn-primary min-h-11 w-full px-3 text-sm"
+            >
+              Explain in this sentence
+            </button>
+          ) : null}
+          {onStudyParagraph ? (
+            <button
+              type="button"
+              data-testid="reader-word-study-paragraph"
+              onClick={onStudyParagraph}
+              className="btn-ghost min-h-11 w-full px-3 text-sm"
+            >
+              Study this paragraph
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -212,6 +279,8 @@ export default function PassageText({
   onExplain,
   onAddNote,
   onSelectionChange,
+  onExplainSentence,
+  onStudyParagraph,
 }: PassageTextProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   // A word's meaning opens after a short pause, so a double or triple click (selecting text)
@@ -352,6 +421,7 @@ export default function PassageText({
                 word: lookupWord,
                 top: rect.top,
                 left: rect.left,
+                offset: start,
               });
             }, WORD_LOOKUP_DELAY_MS);
           }}
@@ -362,6 +432,7 @@ export default function PassageText({
               word: lookupWord,
               top: rect.top,
               left: rect.left,
+              offset: start,
             });
           }}
           className="cursor-pointer rounded-sm hover:bg-beige-2"
@@ -563,6 +634,24 @@ export default function PassageText({
               key={`${lookup.word}-${lookup.top}-${lookup.left}`}
               anchor={lookup}
               onClose={() => setLookup(null)}
+              onExplainSentence={
+                onExplainSentence && typeof lookup.offset === "number"
+                  ? () => {
+                      const sentence = sentenceAround(source, lookup.offset ?? 0);
+                      setLookup(null);
+                      if (sentence) onExplainSentence(sentence);
+                    }
+                  : undefined
+              }
+              onStudyParagraph={
+                onStudyParagraph && typeof lookup.offset === "number"
+                  ? () => {
+                      const paragraph = paragraphAround(source, lookup.offset ?? 0, aligned);
+                      setLookup(null);
+                      if (paragraph) onStudyParagraph(paragraph);
+                    }
+                  : undefined
+              }
             />
           </div>,
           document.body
