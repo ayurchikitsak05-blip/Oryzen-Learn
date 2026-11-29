@@ -4,6 +4,21 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-11-29 · Sign-up page: honest wording and a friendly "too many tries" message
+
+**What was wrong:** under "Create account" the page said "No confirmation email", which isn't true if Supabase asks a new student to confirm their email. When Supabase limits sign-ups or emails (for example after several colleagues signed up in a few minutes), students saw Supabase's raw words, such as "email rate limit exceeded".
+
+**Changed:**
+- The sign-up note now reads: "You're usually signed in straight away. If we ask you to confirm your email, look for a message from Oryzen (check Spam too)."
+- If an account is made but needs confirming, the message says so and points to the confirmation email or the email sign-in link.
+- Too many tries now gives plain words with a wait time. Sign-up: "sign-up is paused for a moment… Please wait about a minute… Your details are not lost." Sign-in: "Too many tries in a short time. Please wait…". Email link and password recovery: "We've sent several emails to this address… check Spam". This applies to sign-up, sign-in, the email sign-in link and password recovery.
+
+**Checked:** 729 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check clean.
+
+**Learn database (owner, 29 Nov):** the owner says Learn's Supabase is in the same account as Health Insights (ayurchikitsak). The Supabase connection available to Claude is signed in to the "Clinical CoPilot" organisation (dr.chida@gmail.com). It holds only "ORYZEN Preview" and the Health Insights Production project, and neither has Learn's tables (note_subjects, study_notes). Learn's database is therefore in an organisation this connection can't see. No database was changed.
+
+---
+
 ## 2026-11-27 · Revision card types, weak topics, Anki import and "Install as an app" (after StudyTab)
 
 **Owner decision (27 Nov):** after comparing with studytab.ai, build points 1 to 3: more card types without AI plus a smarter schedule with a forecast; weak topics on each subject page; Anki import and install as an app. No new AI cost.

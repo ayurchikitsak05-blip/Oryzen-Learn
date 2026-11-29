@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describePasswordAuthFailure } from "../password-auth-errors";
+import { describePasswordAuthFailure, describeRateLimit } from "../password-auth-errors";
 
 describe("describePasswordAuthFailure", () => {
   it("does not claim an account exists for a plain invalid sign-in", () => {
@@ -24,7 +24,7 @@ describe("describePasswordAuthFailure", () => {
     expect(result.status).toBe(409);
     expect(result.code).toBe("password_mismatch");
     expect(result.error).toMatch(/already has an account/i);
-    expect(result.error).toMatch(/email sign-in link/i);
+    expect(result.error).toMatch(/sign-in link/i);
     expect(result.error).toMatch(/cannot be replaced/i);
     expect(result.error).not.toMatch(/save the password/i);
   });
@@ -36,8 +36,25 @@ describe("describePasswordAuthFailure", () => {
       createdWithoutSession: true,
     });
     expect(result.code).toBe("password_mismatch");
-    expect(result.error).toMatch(/not ready for password sign-in/i);
-    expect(result.error).toMatch(/email sign-in link/i);
+    expect(result.error).toMatch(/needs confirming/i);
+    expect(result.error).toMatch(/sign-in link/i);
     expect(result.error).not.toMatch(/save the password/i);
+  });
+
+  it("turns Supabase's too-many-tries errors into plain words", () => {
+    const signUp = describePasswordAuthFailure({
+      rawMessage: "email rate limit exceeded",
+      alreadyRegistered: false,
+      createdWithoutSession: false,
+      action: "sign_up",
+    });
+    expect(signUp).toMatchObject({ status: 429, code: "rate_limited" });
+    expect(signUp.error).toMatch(/sign-up is paused/i);
+    expect(signUp.error).not.toMatch(/rate limit/i);
+
+    expect(describeRateLimit("For security purposes, you can only request this after 42 seconds.", "email")).toMatch(/about a minute/);
+    expect(describeRateLimit("Request rate limit reached")).toMatch(/Too many tries.*a few minutes/);
+    expect(describeRateLimit("over_email_send_rate_limit: after 300 seconds", "email")).toMatch(/about 5 minutes/);
+    expect(describeRateLimit("Invalid login credentials")).toBeNull();
   });
 });
