@@ -522,7 +522,7 @@ function AuthScreen() {
                   {pendingAction === "sign_up" ? "Creating account..." : "Create account"}
                 </button>
                 <p className="text-xs leading-relaxed text-muted">
-                  Creating an account signs you in on this page. No confirmation email.
+                  You&apos;re usually signed in straight away. If we ask you to confirm your email, look for a message from Oryzen (check Spam too).
                 </p>
               </form>
             ) : (

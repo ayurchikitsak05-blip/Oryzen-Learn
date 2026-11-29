@@ -1,3 +1,4 @@
+import { describeRateLimit } from "@/lib/supabase/password-auth-errors";
 import { NextResponse, type NextRequest } from "next/server";
 import { consentNextPath } from "@/lib/consent/age";
 import { createClient as createAuthClient } from "@supabase/supabase-js";
@@ -65,6 +66,10 @@ export async function POST(request: NextRequest) {
       });
 
       if (error) {
+        const rateLimited = describeRateLimit(error.message, "email");
+        if (rateLimited) {
+          return NextResponse.json({ error: rateLimited, code: "rate_limited" }, { status: 429 });
+        }
         const friendly = describeSupabaseFailure(error.message);
         return NextResponse.json(
           { error: friendly ?? error.message },

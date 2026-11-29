@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
         createdWithoutSession: Boolean(
           created && authResult.data.user && !authResult.data.session
         ),
+        action,
       });
       return NextResponse.json(
         { error: failure.error, code: failure.code },
