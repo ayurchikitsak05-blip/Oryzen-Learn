@@ -67,6 +67,7 @@ export function PdfPageCanvas({
   onAddMark,
   onAddNote,
   onSelection,
+  onStudyText,
 }: {
   pageNumber: number;
   isActivePage: boolean;
@@ -82,6 +83,8 @@ export function PdfPageCanvas({
     chunk: CitationReadyChunk,
     selection: SelectionToolbarState | null
   ) => void;
+  /** A tapped word asked to explain its sentence, or to study its paragraph. */
+  onStudyText?: (kind: "sentence" | "paragraph", text: string, chunk: CitationReadyChunk) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [renderSize, setRenderSize] = useState<PageGeometry>({ width: 0, height: 0 });
@@ -261,6 +264,16 @@ export function PdfPageCanvas({
             }
             onAddNote={(quote, note) =>
               onAddNote(quote, note, resolveChunk(pageChunks, quote))
+            }
+            onExplainSentence={
+              onStudyText
+                ? (sentence) => onStudyText("sentence", sentence, resolveChunk(pageChunks, sentence))
+                : undefined
+            }
+            onStudyParagraph={
+              onStudyText
+                ? (paragraph) => onStudyText("paragraph", paragraph, resolveChunk(pageChunks, paragraph))
+                : undefined
             }
             onSelectionChange={(selection) => {
               if (!selection?.text.trim()) {

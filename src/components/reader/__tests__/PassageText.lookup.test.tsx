@@ -48,4 +48,43 @@ describe("word meaning pop-up", () => {
     });
     expect(screen.queryByRole("dialog", { name: "Meaning of Inertia" })).toBeNull();
   });
+
+  it("offers to explain the sentence or study the paragraph around the word", () => {
+    const onExplainSentence = vi.fn();
+    const onStudyParagraph = vi.fn();
+    render(
+      <PassageText
+        chunkId="doc-p1-c0"
+        text="Inertia keeps a body moving. A force can change that."
+        marks={[]}
+        onAddMark={() => undefined}
+        onExplain={() => undefined}
+        onAddNote={() => undefined}
+        onExplainSentence={onExplainSentence}
+        onStudyParagraph={onStudyParagraph}
+      />
+    );
+    const open = () => {
+      fireEvent.click(screen.getByText("force"), { detail: 1 });
+      act(() => {
+        vi.advanceTimersByTime(WORD_LOOKUP_DELAY_MS);
+      });
+    };
+    open();
+    fireEvent.click(screen.getByTestId("reader-word-explain-sentence"));
+    expect(onExplainSentence).toHaveBeenCalledWith("A force can change that.");
+    open();
+    fireEvent.click(screen.getByTestId("reader-word-study-paragraph"));
+    expect(onStudyParagraph.mock.calls[0][0]).toContain("Inertia keeps a body moving.");
+  });
+
+  it("doesn't look up little common words", () => {
+    renderPassage();
+    fireEvent.click(screen.getByText("a"), { detail: 1 });
+    act(() => {
+      vi.advanceTimersByTime(WORD_LOOKUP_DELAY_MS);
+    });
+    expect(screen.getByTestId("reader-dictionary-dialog").textContent).toMatch(/common word/i);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
