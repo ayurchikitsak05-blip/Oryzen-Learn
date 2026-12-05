@@ -62,7 +62,7 @@ describe("shared notes API", () => {
 
   it("shares a note with a safe nickname, and refuses bad input", async () => {
     const ok = await post({ action: "share", fileHash: HASH, bookTitle: "Physics", scopeLabel: "Work", pageFrom: 1, pageTo: 4, kind: "high_yield_revision", title: "Work notes", body: "Work is force times distance, measured in joules.", authorName: "me@mail.com" });
-    expect(await ok.json()).toEqual({ id: "note-1", shared: true });
+    expect(await ok.json()).toEqual({ id: "note-1", shared: true, points: 0 });
     expect(inserted[0]).toMatchObject({ author_id: "student-a", author_name: "A student", file_hash: HASH });
     expect((await post({ action: "share", fileHash: HASH, kind: "test_me", title: "x", body: "short" })).status).toBe(400);
   });

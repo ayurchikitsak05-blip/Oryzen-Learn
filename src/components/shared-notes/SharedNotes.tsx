@@ -5,6 +5,7 @@ import { ArrowLeft, Flag, Share2, ThumbsUp, Trash2, Users, X } from "lucide-reac
 import { StudyMarkdown } from "@/components/reader/StudyMarkdown";
 import { ui } from "@/components/ui/classes";
 import { SHARED_KIND_LABEL, type SharedBookNote, type SharedNoteKind } from "@/lib/shared-notes/types";
+import { OwnNotesUpload, type NotePart } from "@/components/shared-notes/OwnNotesUpload";
 
 /** Notes other students shared for this exact book file. Reading them costs no AI. */
 export function useSharedNotes(fileHash: string | null | undefined) {
@@ -39,8 +40,28 @@ async function post(body: Record<string, unknown>): Promise<{ ok: boolean; error
 }
 
 /** "Notes for this book are already made — see them?" shown when a book opens. */
-export function SharedNotesBanner({ count, onOpen }: { count: number; onOpen: () => void }) {
-  if (count === 0) return null;
+export function SharedNotesBanner({
+  count,
+  onOpen,
+  onAddOwn,
+}: {
+  count: number;
+  onOpen: () => void;
+  /** "Have notes for this book? Share them and earn points" when nothing is shared yet. */
+  onAddOwn?: () => void;
+}) {
+  if (count === 0) {
+    if (!onAddOwn) return null;
+    return (
+      <div className="mx-3 my-2 flex items-center gap-3 rounded-2xl border border-line px-3 py-2" data-testid="shared-notes-invite">
+        <Users className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-xs text-muted">Have your own notes for this book? Share them and earn points for free Pro days.</p>
+        <button type="button" onClick={onAddOwn} className={`${ui.secondary} min-h-10 shrink-0 px-3 text-xs`} data-testid="shared-notes-add-own">
+          Add my notes
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="mx-3 my-2 flex items-center gap-3 rounded-2xl border border-accent/25 bg-beige-2 px-3 py-2" data-testid="shared-notes-banner">
       <Users className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
@@ -61,14 +82,21 @@ export function SharedNotesPanel({
   onChanged,
   onOpenPage,
   initialOpenId = null,
+  upload,
+  startInUpload = false,
 }: {
   notes: SharedBookNote[];
   onClose: () => void;
   onChanged: () => void;
   onOpenPage?: (page: number) => void;
   initialOpenId?: string | null;
+  /** Lets the student add their own notes for this book (5 Dec 2026). */
+  upload?: { fileHash: string; bookTitle: string; parts: NotePart[] };
+  startInUpload?: boolean;
 }) {
   const [openId, setOpenId] = useState<string | null>(initialOpenId);
+  const [uploading, setUploading] = useState(Boolean(upload) && startInUpload);
+  const [earned, setEarned] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const open = notes.find((note) => note.id === openId) ?? null;
   const groups = useMemo(() => {
@@ -122,7 +150,19 @@ export function SharedNotesPanel({
           </button>
         </div>
         <div className="overflow-y-auto p-4">
-          {open ? (
+          {uploading && upload ? (
+            <OwnNotesUpload
+              fileHash={upload.fileHash}
+              bookTitle={upload.bookTitle}
+              parts={upload.parts}
+              onCancel={() => setUploading(false)}
+              onShared={(points) => {
+                setUploading(false);
+                setEarned(points);
+                onChanged();
+              }}
+            />
+          ) : open ? (
             <article data-testid="shared-note-reader">
               <p className="text-xs text-muted">
                 {SHARED_KIND_LABEL[open.kind]} · {open.scopeLabel} · by {open.authorName}
@@ -158,7 +198,19 @@ export function SharedNotesPanel({
                 )}
               </div>
             </article>
-          ) : notes.length === 0 ? (
+          ) : (
+            <>
+              {earned !== null ? (
+                <p className={`${ui.success} mb-3`} role="status" data-testid="own-notes-shared">
+                  Your notes are shared{earned > 0 ? `: +${earned} points!` : "."} You&apos;ll get more points each time a student finds them helpful.
+                </p>
+              ) : null}
+              {upload ? (
+                <button type="button" onClick={() => setUploading(true)} className={`${ui.secondary} mb-3 min-h-10 w-full`} data-testid="shared-notes-upload">
+                  + Add my own notes (earn points)
+                </button>
+              ) : null}
+              {notes.length === 0 ? (
             <p className={ui.empty}>No notes shared for this book yet. Make chapter notes and share them to help others.</p>
           ) : (
             <div className="space-y-4">
@@ -187,6 +239,8 @@ export function SharedNotesPanel({
                 </section>
               ))}
             </div>
+          )}
+            </>
           )}
         </div>
       </section>
