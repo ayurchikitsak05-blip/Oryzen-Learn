@@ -28,7 +28,7 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 **AI cost:** only for typing out handwriting, about 1 short AI call per upload of up to 5 pages, capped at 10 pages a day per student. Everything else is free.
 
-**Checked:** 763 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check and lint clean. In a phone-size browser with simulated server answers: the invite line, the form, a photo typed out into a preview, Share (+20 points shown), and the Tools points card with the 7-day confirmation.
+**Checked:** 761 of 762 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check and lint clean. In a phone-size browser with simulated server answers: the invite line, the form, a photo typed out into a preview, Share (+20 points shown), and the Tools points card with the 7-day confirmation.
 
 ---
 
