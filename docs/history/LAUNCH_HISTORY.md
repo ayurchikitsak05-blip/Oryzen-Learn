@@ -4,6 +4,34 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-05 · Helper points: share your own notes (handwritten pages typed out), earn points, spend them on free Pro days
+
+**Owner (5 Dec):** Phase 1 only, with no money paid to students. Students can upload their own notes; handwritten notes should be turned into typed ones; contributors earn points that they can spend in the app, for example on next month's subscription. Phase 2 (cash) is dropped.
+
+**Built:**
+- **Add my own notes** (in the reader, from the shared-notes banner or panel; when nothing is shared yet the line reads "Have your own notes for this book? Share them and earn points"):
+  - Pick the part of the book: chapters, or 12-page parts for books without chapters.
+  - Then either take or choose up to 5 photos, choose a PDF, or type or paste.
+  - Handwritten photos and scanned PDFs are typed out by the AI (gemini-2.5-flash) in the student's own words. Unreadable words are marked [unclear], and the student checks and edits before sharing.
+  - A typed PDF is read directly, without AI.
+  - Limit: 10 handwritten pages a day per student. Photos are not stored.
+- **Helper points** (server ledger, `helper_points_ledger`):
+  - +20 for sharing your own notes (at most 5 a day).
+  - +5 each time a different student marks your shared notes helpful (at most 100 points a day; your own "helpful" doesn't count).
+  - −20 if your notes are hidden after 3 reports.
+- **Spend points** (Tools page → Helper points card): 70 points = 7 days of Pro, 300 points = 1 month of Pro.
+  - Days are added after any Pro already running and never shorten it.
+  - Class-sponsored students keep their points.
+  - Students paying by auto-renew are told they will still be charged unless they turn auto-renew off.
+
+**Database:** new migration `20261205000002_helper_points.sql` (needs `20261205000001` first). It adds the ledger, the handwriting-page log and the server-only functions `helper_points_balance`, `award_note_shared`, `redeem_helper_points`, plus an updated `react_shared_book_note` that pays helpful points and blocks reacting to your own note. To be run on Oryzen Learn Preview by the owner; Production untouched.
+
+**AI cost:** only for typing out handwriting, about 1 short AI call per upload of up to 5 pages, capped at 10 pages a day per student. Everything else is free.
+
+**Checked:** 761 of 762 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check and lint clean. In a phone-size browser with simulated server answers: the invite line, the form, a photo typed out into a preview, Share (+20 points shown), and the Tools points card with the 7-day confirmation.
+
+---
+
 ## 2026-12-05 · Shared notes for the same book, and "Report a mistake" saved on the server
 
 **Owner (5 Dec):** "Yes, I want answers shared between students who upload the same book file." When a book is uploaded, students should see that notes are already made and be asked whether they want to see them. Whoever makes notes should have the option to share them.

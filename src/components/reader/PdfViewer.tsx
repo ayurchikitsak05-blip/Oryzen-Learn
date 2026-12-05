@@ -80,6 +80,7 @@ import { StudyScopeBar, StudySheet } from "@/components/reader/StudyScope";
 import { ShareToBook, SharedNotesBanner, SharedNotesPanel, useSharedNotes } from "@/components/shared-notes/SharedNotes";
 import { isSharedKind, notesCovering } from "@/lib/shared-notes/types";
 import { bookScope, chapterScope, pageScope, type StudyScope } from "@/lib/reader/study-scope";
+import { buildBookPath } from "@/lib/path/book-path";
 import { SprintDock } from "@/components/sprint/SprintDock";
 import {
   activeSession,
@@ -233,7 +234,7 @@ export default function PdfViewer({
   const [studyScope, setStudyScope] = useState<StudyScope | null>(null);
   // Pages and label of the last thing studied, for "Share with students who have this book".
   const [shareScope, setShareScope] = useState<{ label: string; from: number; to: number } | null>(null);
-  const [sharedPanel, setSharedPanel] = useState<{ open: boolean; noteId: string | null }>({ open: false, noteId: null });
+  const [sharedPanel, setSharedPanel] = useState<{ open: boolean; noteId: string | null; upload?: boolean }>({ open: false, noteId: null });
   const sharedNotes = useSharedNotes(activeDoc?.fileHash ?? null);
   const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
 
@@ -1666,7 +1667,11 @@ export default function PdfViewer({
         />
       ) : null}
       {documentReady && activeDoc && !workspaceOpen ? (
-        <SharedNotesBanner count={sharedNotes.notes.length} onOpen={() => setSharedPanel({ open: true, noteId: null })} />
+        <SharedNotesBanner
+          count={sharedNotes.notes.length}
+          onOpen={() => setSharedPanel({ open: true, noteId: null })}
+          onAddOwn={sharedNotes.available ? () => setSharedPanel({ open: true, noteId: null, upload: true }) : undefined}
+        />
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -2040,6 +2045,23 @@ export default function PdfViewer({
         <SharedNotesPanel
           notes={sharedNotes.notes}
           initialOpenId={sharedPanel.noteId}
+          startInUpload={Boolean(sharedPanel.upload)}
+          upload={
+            activeDoc && sharedNotes.available
+              ? {
+                  fileHash: activeDoc.fileHash,
+                  bookTitle: activeDoc.title,
+                  // Chapters, with long ones (or books without chapters) in 12-page parts, like the Book Path.
+                  parts: buildBookPath(activeDoc, { reached: {}, doneLessons: [], passedUnits: {} }).map((unit) => ({
+                    label: /^Part \d+$/.test(unit.title)
+                      ? `Pages ${unit.from}–${unit.to}`
+                      : `${unit.title.slice(0, 100)} (p. ${unit.from}–${unit.to})`,
+                    from: unit.from,
+                    to: unit.to,
+                  })),
+                }
+              : undefined
+          }
           onChanged={sharedNotes.reload}
           onClose={() => setSharedPanel({ open: false, noteId: null })}
           onOpenPage={(page) => {

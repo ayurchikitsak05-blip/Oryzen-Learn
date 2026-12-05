@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     .eq("page_to", pageTo)
     .eq("title", title)
     .maybeSingle();
-  if (existing.data?.id) return NextResponse.json({ id: existing.data.id, shared: true });
+  if (existing.data?.id) return NextResponse.json({ id: existing.data.id, shared: true, points: 0 });
 
   const { data, error } = await admin
     .from("shared_book_notes")
@@ -170,5 +170,11 @@ export async function POST(request: NextRequest) {
     if (error && /shared_book_notes|does not exist|schema cache/i.test(error.message)) return notReady();
     return NextResponse.json({ error: "The note couldn't be shared." }, { status: 500 });
   }
-  return NextResponse.json({ id: data.id, shared: true });
+  // A student's own notes earn helper points (5 Dec 2026); the database applies the daily limit.
+  let points = 0;
+  if (body.kind === "note") {
+    const award = await admin.rpc("award_note_shared", { p_note_id: data.id });
+    if (!award.error && award.data === true) points = 20;
+  }
+  return NextResponse.json({ id: data.id, shared: true, points });
 }
