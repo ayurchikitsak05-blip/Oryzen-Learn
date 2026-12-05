@@ -4,6 +4,26 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-05 · Shared notes for the same book, and "Report a mistake" saved on the server
+
+**Owner (5 Dec):** "Yes, I want answers shared between students who upload the same book file." When a book is uploaded, students should see that notes are already made and be asked whether they want to see them. Whoever makes notes should have the option to share them.
+
+**Built:**
+- **Notes banner in the reader:** when a book opens, if students with the *identical file* (matched by its fingerprint) have shared notes, a banner reads "Students who have this book shared N notes. Read them free". It opens a list grouped by chapter or pages, with a reading view, "Go to page", "Helpful" and "Report".
+- **"Already made by students — read free"** shows at the top of the study sheet when notes exist for exactly those pages, so a student can read them instead of spending an AI answer.
+- **Share with students who have this book:** under Explain simply, Illustrate, Story and Chapter notes / Book summary answers. Only students with the same file see it. The author picks an optional nickname; names that look like emails or phone numbers become "A student". The author can stop sharing at any time. Limit: 30 shares a day.
+- **Safety:**
+  - Only the server reads and writes the tables, and students never see who shared beyond the nickname.
+  - "Helpful", "report" and "view" count once per student.
+  - A note reported by 3 different students is hidden for review.
+- **Report a mistake** is now saved in a `feedback_reports` table. The student's email app opens only if the server isn't reachable.
+
+**Database:** new migration `20261205000001_shared_book_notes_and_feedback.sql` with `shared_book_notes`, `shared_book_note_reactions` and `feedback_reports`, all server-only, plus the `react_shared_book_note` function. **Not yet applied to Preview:** the Supabase connection available to Claude now points at a different organisation ("Marketing and sales agent"). Until the owner runs the SQL in Oryzen Learn Preview (or reconnects Supabase to the Oryzen Learn organisation), the banner and Share button stay hidden and reports open the email app. Production is untouched.
+
+**Checked:** 756 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check and lint clean for new files. Phone-size browser run with the server answers simulated: banner, "already made" in the sheet, Share with a nickname, and the request sent.
+
+---
+
 ## 2026-12-05 · Book Path, XP and levels, daily quests, streak freezes, "Beta" and "Report a mistake" (all without AI)
 
 **Owner (5 Dec):** liked VaidyaGenie's hand-holding approach and asked how they can charge ₹1,000 a year. Answer: they serve one fixed syllabus that was written once, and their plans and reviews run on simple rules on the phone, so they have almost no AI cost per student. The owner asked to build the Book Path and copy everything they do without AI. He also asked what "beta" means and whether we should add beta and fact-correction too.

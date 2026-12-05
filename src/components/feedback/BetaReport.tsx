@@ -49,6 +49,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [includePage, setIncludePage] = useState(true);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
 
   const send = async () => {
     const page = includePage ? window.location.pathname + window.location.search : "";
@@ -61,6 +62,12 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
     }).catch(() => null);
     if (response?.ok) {
       setStatus("sent");
+      return;
+    }
+    if (response && (response.status === 400 || response.status === 429)) {
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(data.error ?? "Please try again.");
+      setStatus("idle");
       return;
     }
     // Fallback: the student's email app, with the report filled in.
@@ -127,6 +134,11 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
               <input type="checkbox" checked={includePage} onChange={(event) => setIncludePage(event.target.checked)} />
               Include the page I&apos;m on (no personal details are sent)
             </label>
+            {error ? (
+              <p className={ui.alert} role="alert">
+                {error}
+              </p>
+            ) : null}
             <button
               type="button"
               disabled={text.trim().length < 5 || status === "sending"}

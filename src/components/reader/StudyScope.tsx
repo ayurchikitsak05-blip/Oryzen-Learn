@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { ReaderStudyLens } from "@/components/reader/StudyWorkspace";
 import type { StudyScope, StudyScopeKind } from "@/lib/reader/study-scope";
+import { SHARED_KIND_LABEL, type SharedBookNote } from "@/lib/shared-notes/types";
 
 /**
  * "Study without selecting" (owner, 29 Nov 2026). A visible bar to pick This page, This
@@ -88,11 +89,16 @@ export function StudySheet({
   busy,
   onChoose,
   onClose,
+  existing = [],
+  onOpenExisting,
 }: {
   scope: StudyScope;
   busy?: boolean;
   onChoose: (lens: ReaderStudyLens) => void;
   onClose: () => void;
+  /** Notes other students already shared for exactly these pages (free to read). */
+  existing?: SharedBookNote[];
+  onOpenExisting?: (noteId: string) => void;
 }) {
   const choices = studyChoicesFor(scope.kind);
   const pages =
@@ -124,6 +130,21 @@ export function StudySheet({
         <p className="mt-2 line-clamp-3 rounded-xl bg-beige-2 px-3 py-2 text-sm text-ink" data-testid="study-sheet-preview">
           {scope.text}
         </p>
+        {existing.length > 0 && onOpenExisting ? (
+          <div className="mt-3 rounded-2xl border border-success/30 bg-success-bg p-3" data-testid="study-sheet-existing">
+            <p className="text-sm font-semibold text-success">Already made by students who have this book. Read free:</p>
+            <ul className="mt-2 space-y-1">
+              {existing.slice(0, 4).map((note) => (
+                <li key={note.id}>
+                  <button type="button" onClick={() => onOpenExisting(note.id)} className="text-left text-sm text-heading underline-offset-4 hover:underline" data-testid="study-sheet-existing-item">
+                    {SHARED_KIND_LABEL[note.kind]}: {note.title}
+                    <span className="text-xs text-muted"> · by {note.authorName}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <div className="mt-3 grid grid-cols-2 gap-2">
           {choices.map((choice, index) => {
             const Icon = choice.icon;
