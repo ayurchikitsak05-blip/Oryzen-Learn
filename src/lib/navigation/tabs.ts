@@ -8,6 +8,7 @@ import {
   Library,
   NotebookText,
   RotateCcw,
+  Route,
   Sprout,
   StickyNote,
   Timer,
@@ -38,6 +39,7 @@ export const SIDEBAR_GROUPS = [
     items: [
       { href: "/hub", label: "Today", icon: House },
       { href: "/reader", label: "Books", icon: BookOpen },
+      { href: "/path", label: "Book path", icon: Route },
       { href: "/video", label: "Lectures", icon: Video },
       { href: "/vaults", label: "My subjects", icon: Library },
       { href: "/synthesis", label: "Chapter study book", icon: NotebookText },

@@ -4,6 +4,34 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-05 · Book Path, XP and levels, daily quests, streak freezes, "Beta" and "Report a mistake" (all without AI)
+
+**Owner (5 Dec):** liked VaidyaGenie's hand-holding approach and asked how they can charge ₹1,000 a year. Answer: they serve one fixed syllabus that was written once, and their plans and reviews run on simple rules on the phone, so they have almost no AI cost per student. The owner asked to build the Book Path and copy everything they do without AI. He also asked what "beta" means and whether we should add beta and fact-correction too.
+
+**Built:**
+- **Book Path** (new page, also in the menu under Books): every uploaded book becomes parts and lessons.
+  - Parts are its chapters. Long chapters, or books without a contents list, are cut into 12-page parts.
+  - Lessons are 3 pages each and tick themselves off when the student reaches the last page in the reader. "I've read these pages" ticks them by hand.
+  - One clear **"Your next step"** card on top.
+  - Each part ends in a **checkpoint**: 8 fill-the-gap questions made from the book's own sentences (no AI). Each answer is explained at once, and a missed question comes back once at the end. 80% on the first try opens the next part.
+  - "Already know this?" opens a **skip-ahead test** that needs 85%.
+- **XP and levels:** lesson +20, checkpoint +50, perfect score +10, each revision card +2, each daily quest +10. Levels go Seed → Sprout → Sapling → Young tree → Tree → Grove → Forest.
+- **Today's quests** on the Today page: a daily goal of 50 XP and 3 quests a day (study minutes, revise cards, a lesson or checkpoint).
+- **Streak freeze:** finishing all three quests earns one (hold up to 2). It covers one missed day, so the streak doesn't break.
+- **"Beta" label and "Report a mistake"** in the header: a wrong fact, a bug or an idea, with the page address. Reports go to our server once Part 2 adds it; until then the student's email app opens, addressed to the grievance email.
+
+**AI cost:** none. All of it runs on the student's device.
+
+**Checked:** 750 automated tests pass (one known local-only failure, cache-rls-policy, passes in CI); type check and lint clean for the new files. In a phone-size browser:
+- the path, next-step card, lessons, checkpoint and score all work;
+- XP is kept after reopening the page;
+- Today shows the quests;
+- the report dialog opens over the page.
+
+The two new private records (XP, book path) were added to the private-storage list. Without that they were lost on reload, which the browser check caught.
+
+---
+
 ## 2026-11-29 · PDF reader: real word meanings, and study a paragraph, page, chapter or whole book in one tap
 
 **Owner (29 Nov):** "If we click on any word, it shows only whether it is a noun or pronoun… we need to understand the meaning." Also: the paragraph or chapter can't be selected to make notes; there should be an easy, visible way to pick a paragraph, chapter or the whole book, then see the illustrative, story or simple versions. And a short summary of the whole book, like Google NotebookLM.

@@ -1,5 +1,6 @@
 "use client";
 
+import { recordXp } from "@/lib/path/xp";
 import { FormattedNoteView } from "@/components/notes/NoteFormats";
 import { cornellCardId, cornellCards, noteFormatOf, noteTextForReading } from "@/lib/notes/formats";
 import { VoiceNotePlayer } from "@/components/voice/VoiceNotes";
@@ -311,6 +312,8 @@ export function MorningRevision() {
       setState(next);
       writeRevisionState(next, load.userId);
     }
+    // Every card revised counts toward XP and the "Revise N cards" quest (5 Dec 2026).
+    if (answered[card.id] === undefined) recordXp(load.userId, localIsoDate(), "card", `card:${card.id}:${localIsoDate()}:${mode}`);
     if (answered[card.id] === undefined && yes) setRemembered((count) => count + 1);
     if (answered[card.id] === true && !yes) setRemembered((count) => Math.max(0, count - 1));
     if (answered[card.id] === false && yes) setRemembered((count) => count + 1);
