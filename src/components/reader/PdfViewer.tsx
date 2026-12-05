@@ -77,6 +77,8 @@ import {
 } from "@/lib/ai/ask-my-book";
 import TransformDialog from "@/components/reader/TransformDialog";
 import { StudyScopeBar, StudySheet } from "@/components/reader/StudyScope";
+import { ShareToBook, SharedNotesBanner, SharedNotesPanel, useSharedNotes } from "@/components/shared-notes/SharedNotes";
+import { isSharedKind, notesCovering } from "@/lib/shared-notes/types";
 import { bookScope, chapterScope, pageScope, type StudyScope } from "@/lib/reader/study-scope";
 import { SprintDock } from "@/components/sprint/SprintDock";
 import {
@@ -229,6 +231,10 @@ export default function PdfViewer({
   const [isMobile, setIsMobile] = useState(false);
   const [transformOpen, setTransformOpen] = useState(false);
   const [studyScope, setStudyScope] = useState<StudyScope | null>(null);
+  // Pages and label of the last thing studied, for "Share with students who have this book".
+  const [shareScope, setShareScope] = useState<{ label: string; from: number; to: number } | null>(null);
+  const [sharedPanel, setSharedPanel] = useState<{ open: boolean; noteId: string | null }>({ open: false, noteId: null });
+  const sharedNotes = useSharedNotes(activeDoc?.fileHash ?? null);
   const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>([]);
 
   const pinchScrollRef = useRef<{ left: number; top: number } | null>(null);
@@ -1659,6 +1665,9 @@ export default function PdfViewer({
           }}
         />
       ) : null}
+      {documentReady && activeDoc && !workspaceOpen ? (
+        <SharedNotesBanner count={sharedNotes.notes.length} onOpen={() => setSharedPanel({ open: true, noteId: null })} />
+      ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <div
@@ -1727,6 +1736,8 @@ export default function PdfViewer({
                     if (!activeDoc) return;
                     setSelectionUi(null);
                     if (kind === "sentence") {
+                      const page = chunk.page_number || activePage;
+                      setShareScope({ label: `Page ${page}`, from: page, to: page });
                       void handleTriggerLens("explain", chunk, text);
                       return;
                     }
@@ -1739,6 +1750,7 @@ export default function PdfViewer({
                     });
                   }}
                   onSelection={(chunk, selection) => {
+                    if (selection?.text.trim()) setShareScope(null);
                     if (!activeDoc) return;
                     const manual = selection?.text?.replace(/\s+/g, " ").trim() ?? "";
                     if (!manual) {
@@ -1823,6 +1835,24 @@ export default function PdfViewer({
           selectedText={studySource?.trim() || lensText?.trim() || ""}
           onSaveGenerated={
             activeLens === "illustrative" || activeLens === "story" ? saveGeneratedOutput : undefined
+          }
+          shareSlot={
+            activeDoc && sharedNotes.available && aiResult && !aiLoading && isSharedKind(activeLens) && aiResult.payload.markdown_body
+              ? (() => {
+                  const page = selectedChunk?.page_number ?? activePage;
+                  const scope = shareScope ?? { label: `Page ${page}`, from: page, to: page };
+                  return (
+                    <ShareToBook
+                      key={`${activeLens}-${scope.from}-${scope.to}-${aiResult.payload.title ?? ""}`}
+                      target={{ fileHash: activeDoc.fileHash, bookTitle: activeDoc.title, scopeLabel: scope.label, pageFrom: scope.from, pageTo: scope.to }}
+                      kind={activeLens}
+                      title={(aiResult.payload.title || scope.label).slice(0, 200)}
+                      body={aiResult.payload.markdown_body}
+                      onShared={sharedNotes.reload}
+                    />
+                  );
+                })()
+              : undefined
           }
           askDraft={askDraft}
           askTurns={askTurns}
@@ -1991,12 +2021,30 @@ export default function PdfViewer({
           scope={studyScope}
           busy={aiLoading}
           onClose={() => setStudyScope(null)}
+          existing={notesCovering(sharedNotes.notes, studyScope.pages.from, studyScope.pages.to)}
+          onOpenExisting={(noteId) => {
+            setStudyScope(null);
+            setSharedPanel({ open: true, noteId });
+          }}
           onChoose={(lens) => {
             const scope = studyScope;
             setStudyScope(null);
+            setShareScope({ label: scope.label, from: scope.pages.from, to: scope.pages.to });
             const chunk =
               activeDoc.chunks.find((item) => item.page_number === scope.pageNumber) ?? activeDoc.chunks[0] ?? null;
             void handleTriggerLens(lens, chunk, scope.text);
+          }}
+        />
+      ) : null}
+      {sharedPanel.open ? (
+        <SharedNotesPanel
+          notes={sharedNotes.notes}
+          initialOpenId={sharedPanel.noteId}
+          onChanged={sharedNotes.reload}
+          onClose={() => setSharedPanel({ open: false, noteId: null })}
+          onOpenPage={(page) => {
+            setSharedPanel({ open: false, noteId: null });
+            void handleGoToPage(page);
           }}
         />
       ) : null}

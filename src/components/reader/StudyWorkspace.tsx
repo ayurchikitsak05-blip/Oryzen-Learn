@@ -38,6 +38,7 @@ export function StudyWorkspace({
   onRetry,
   onClose,
   onSaveGenerated,
+  shareSlot,
 }: {
   open: boolean;
   isMobile: boolean;
@@ -59,6 +60,8 @@ export function StudyWorkspace({
   onRetry: () => void;
   onClose: () => void;
   onSaveGenerated?: () => void;
+  /** "Share with students who have this book" (5 Dec 2026). */
+  shareSlot?: React.ReactNode;
 }) {
   const [width, setWidth] = useState(340);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -211,6 +214,7 @@ export function StudyWorkspace({
                 {lens === "story" ? "Save story" : "Save illustration"}
               </button>
             ) : null}
+            {shareSlot ?? null}
             {lens && lens !== "save_passage" ? (
               <StudyFeedbackChips
                 lens={lens}
