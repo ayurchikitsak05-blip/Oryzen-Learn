@@ -16,6 +16,7 @@ import { WeekStampsCard } from "@/components/hub/WeekStampsCard";
 import { SubjectsStrip } from "@/components/hub/SubjectsStrip";
 import { useTodayExtras } from "@/components/hub/useTodayExtras";
 import { InstallApp } from "@/components/pwa/InstallApp";
+import { TodayQuests } from "@/components/path/TodayQuests";
 import type { MixItem } from "@/lib/hub/today-mix";
 
 /** Good morning / afternoon / evening, from the device clock. */
@@ -262,8 +263,9 @@ export function TodayHome({
           </section>
 
           {/* Below 1280px (phones and laptops with the menu open): stamps right under the Continue card. */}
-          <div className="xl:hidden">
+          <div className="space-y-4 xl:hidden">
             <WeekStampsCard stamps={extras.stamps} streak={extras.streak} todayMinutes={extras.todayMinutes} />
+            <TodayQuests todayMinutes={extras.todayMinutes} />
           </div>
 
           <section aria-labelledby="today-mix-title" data-testid="today-mix" className="space-y-3">
@@ -338,8 +340,9 @@ export function TodayHome({
         </div>
 
         <aside className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 xl:content-start" aria-label="Your week and exam">
-          <div className="hidden xl:block">
+          <div className="hidden space-y-4 xl:block">
             <WeekStampsCard testId="today-week-side" stamps={extras.stamps} streak={extras.streak} todayMinutes={extras.todayMinutes} />
+            <TodayQuests testId="today-quests-side" todayMinutes={extras.todayMinutes} />
           </div>
           {continuation.exam ? (
             <CountdownCard examName={continuation.exam.name} examDate={continuation.exam.date} examMonth={continuation.exam.month} />

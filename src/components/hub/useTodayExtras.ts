@@ -9,7 +9,8 @@ import { tipForToday } from "@/lib/motivation/tips";
 import { countDueToday, readRevisionState } from "@/lib/revision/cards";
 import { readSprintStore } from "@/lib/sprint/persist";
 import { todayKey } from "@/lib/sprint/plan";
-import { currentStreak, minutesByDay, readStudyDays, weekStamps, type WeekStamp } from "@/lib/streak/study-days";
+import { STAMP_MINUTES, currentStreak, minutesByDay, readStudyDays, weekStamps, type WeekStamp } from "@/lib/streak/study-days";
+import { applyStreakFreeze, readXp, settleQuests, writeXp } from "@/lib/path/xp";
 import { readStudyProfile } from "@/lib/study/style-quiz";
 import { readVideoCaptionNotes } from "@/lib/video/caption-notes-store";
 
@@ -43,6 +44,15 @@ export function useTodayExtras(): TodayExtras {
     let cancelled = false;
     const day = today();
     const days = minutesByDay(readSprintStore(userId).sessions, readStudyDays(userId));
+    // Streak freeze covers one missed day; finished quests pay their XP (5 Dec 2026).
+    const xpBefore = readXp(userId);
+    const xp = settleQuests(
+      applyStreakFreeze(xpBefore, day, (d) => (days[d] ?? 0) >= STAMP_MINUTES),
+      day,
+      days[day] ?? 0
+    );
+    if (xp !== xpBefore) writeXp(userId, xp);
+    const frozen = new Set(xp.frozenDays);
     const lectures = readVideoCaptionNotes(userId);
     const last = lectures.at(-1) ?? null;
     const lastLecture = last ? { videoId: last.videoId, title: last.title, topics: last.notes.length } : null;
@@ -52,7 +62,7 @@ export function useTodayExtras(): TodayExtras {
       setExtras({
         loaded: true,
         stamps: weekStamps(day, days),
-        streak: currentStreak(day, days),
+        streak: currentStreak(day, days, STAMP_MINUTES, frozen),
         todayMinutes: days[day] ?? 0,
         revisionDue,
         mix: buildTodayMix({ today: day, revisionDue, noteCount, lastLecture, notes, fallbackTip: tip }),

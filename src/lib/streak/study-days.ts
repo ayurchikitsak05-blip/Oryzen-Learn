@@ -105,10 +105,17 @@ export function weekStamps(today: string, days: StudyDays, threshold = STAMP_MIN
  * Days in a row with a stamp, ending today; if today has no stamp yet, ending yesterday
  * (the streak isn't lost until the day is over).
  */
-export function currentStreak(today: string, days: StudyDays, threshold = STAMP_MINUTES): number {
-  let day = (days[today] ?? 0) >= threshold ? today : addDays(today, -1);
+export function currentStreak(
+  today: string,
+  days: StudyDays,
+  threshold = STAMP_MINUTES,
+  /** Days a streak freeze covered (5 Dec 2026): they keep the streak going. */
+  frozen: ReadonlySet<string> = new Set()
+): number {
+  const kept = (day: string) => (days[day] ?? 0) >= threshold || frozen.has(day);
+  let day = kept(today) ? today : addDays(today, -1);
   let count = 0;
-  while ((days[day] ?? 0) >= threshold && count < KEEP_DAYS + 1) {
+  while (kept(day) && count < KEEP_DAYS + 1) {
     count += 1;
     day = addDays(day, -1);
   }

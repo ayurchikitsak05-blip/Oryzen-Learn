@@ -6,6 +6,7 @@ import { StrictBar, useStrictSprint } from "@/components/sprint/StrictMode";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import OryzenLearnBrand from "@/components/brand/OryzenLearnBrand";
+import { BetaReport } from "@/components/feedback/BetaReport";
 import OwnerDemoBanner from "@/components/demo/OwnerDemoBanner";
 import PublicDemoBanner from "@/components/demo/PublicDemoBanner";
 import AppBackButton from "@/components/layout/AppBackButton";
@@ -84,7 +85,10 @@ export default function AppChrome({
               ))}
             </nav>
           ) : null}
-          <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">{actions}</div>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
+            {showAppNav ? <BetaReport /> : null}
+            {actions}
+          </div>
         </div>
       </header>
       {showAppNav ? <PublicDemoBanner /> : null}
