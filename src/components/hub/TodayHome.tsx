@@ -17,6 +17,7 @@ import { SubjectsStrip } from "@/components/hub/SubjectsStrip";
 import { useTodayExtras } from "@/components/hub/useTodayExtras";
 import { InstallApp } from "@/components/pwa/InstallApp";
 import { TodayQuests } from "@/components/path/TodayQuests";
+import { NewHereCard } from "@/components/help/NewHereCard";
 import type { MixItem } from "@/lib/hub/today-mix";
 
 /** Good morning / afternoon / evening, from the device clock. */
@@ -319,6 +320,8 @@ export function TodayHome({
           ) : null}
 
           <SubjectsStrip />
+
+          <NewHereCard />
 
           <InstallApp dismissible />
 

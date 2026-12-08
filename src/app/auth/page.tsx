@@ -336,6 +336,9 @@ function AuthScreen() {
               ? "Email, password, and an optional name."
               : "Email and password for your account."}
           </p>
+          <Link href="/about" className="mt-2 inline-flex text-sm font-semibold text-accent underline-offset-4 hover:underline" data-testid="auth-about">
+            New here? What is Oryzen Learn?
+          </Link>
           {isolatedPreview ? (
             <p className="mt-3 text-sm text-muted">
               Preview keeps its own accounts. A Production password will not open a Preview account.

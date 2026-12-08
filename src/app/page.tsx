@@ -34,6 +34,9 @@ export default function MinimalistStudyStudioDashboard() {
           <Link href="/body-type" className={`${ui.secondary} min-h-[52px] text-base`}>
             Explore My Learning Profile
           </Link>
+          <Link href="/about" className="mt-1 text-sm font-semibold text-accent underline-offset-4 hover:underline" data-testid="home-about">
+            New here? What is Oryzen Learn?
+          </Link>
         </div>
       </main>
     </AppChrome>

@@ -4,6 +4,29 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-08 · "What is Oryzen Learn?": every feature explained as questions and answers
+
+**Owner (8 Dec):** when someone opens the app, they should understand what it does. Explain everything through questions ("What is Oryzen Learn? Does it include this?"), with clear answers that cover all the features.
+
+**Built:**
+- **New page `/about`, "What is Oryzen Learn?":** 28 questions in 7 groups (Getting started, Books and reading, Study path and practice, Lectures, Staying on track, Sharing and points, Help).
+  - Each question opens to a plain answer, with a button to try that feature.
+  - Topic chips jump to a group, and a search box finds questions by any word (for example Hindi, Anki, price).
+  - It is open to everyone, signed in or not, so it can be shared before sign-up.
+  - Prices and limits come from the app's own settings (₹149, 5 and 40 AI helps a day, the points rates), so they stay correct if those change.
+- **Where students find it:**
+  - "New here? What is Oryzen Learn?" on the home page and the sign-in page.
+  - A "New to Oryzen Learn?" card on Today that the student can hide.
+  - The first item under Highlights on the Tools page.
+
+**Phone check (same day):** every main page was opened at 360 px (small Android) and 390 px (iPhone 13) wide. All use the phone layout (bottom tabs, no side menu), and no page scrolls sideways. The one issue found: in the book reader, the toolbars fill about half the phone screen. A slimmer phone toolbar was proposed to the owner; not changed yet.
+
+**Note for the owner:** the privacy notice doesn't yet mention notes students choose to share, or handwritten photos sent to the AI to be typed out. A lawyer should add these when the notice is next reviewed.
+
+**Checked:** 766 of 767 automated tests pass; the one failure is the known local-only cache-rls-policy test, which passes in CI. Type check and lint are clean. The page was opened at phone size without signing in: answers open, search works, nothing is wider than the screen.
+
+---
+
 ## 2026-12-05 · Helper points: share your own notes (handwritten pages typed out), earn points, spend them on free Pro days
 
 **Owner (5 Dec):** Phase 1 only, with no money paid to students. Students can upload their own notes; handwritten notes should be turned into typed ones; contributors earn points that they can spend in the app, for example on next month's subscription. Phase 2 (cash) is dropped.
