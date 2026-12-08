@@ -16,6 +16,8 @@ export const DIRECT_ACCESS_PRICE_INR = 149;
 
 const PAGE_EXEMPT_PREFIXES = [
   "/auth",
+  // "What is Oryzen Learn?" questions and answers (8 Dec 2026): open to everyone.
+  "/about",
   "/access",
   "/pricing",
   "/checkout",
@@ -83,7 +85,8 @@ export function decideAccessRedirect(input: {
       pathname.startsWith("/pricing/") ||
       pathname === "/checkout" ||
       pathname.startsWith("/checkout/") ||
-      pathname === "/privacy"
+      pathname === "/privacy" ||
+      pathname === "/about"
     ) {
       return null;
     }
