@@ -4,6 +4,27 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: full revision sheets, honest errors, and real chapters
+
+**Tester report (owner, 9 Dec, phone):** the Revision sheet for the whole 133-page book was tiny: one line and three bullets. Trying a different chapter gave the same sheet.
+
+**Causes:**
+1. When the AI step failed (most likely the day's free AI helps had run out during testing), the sheet quietly switched to a crude on-device backup: the book's first three sentences and two generic questions. It then saved that backup, so it kept coming back.
+2. The sheet showed only the summary, key points and questions. It left out the "Remember" table and the memory aid that the AI writes. For a chapter or the whole book, only a small sample of the text was sent.
+3. The test book's 12 units repeat names (Unit 1 and Unit 4 are both "The Cell"). The filter for repeated page headers threw all of them away, leaving one "chapter" for all 133 pages. So "This chapter" and "Whole book" were the same.
+
+**Fixed:**
+- **No more fake sheets.** If the AI can't make the sheet, the student is told why ("You've used today's 5 AI helps", "No connection", or "try again in a minute"), and nothing is saved. Rough sheets saved earlier are not shown again.
+- **A complete sheet:** summary, Key points, a Remember table (topic and what to remember), a Memory aid, and Test yourself questions.
+- **More of the book is read:** up to about 9,000 characters for a chapter and 14,000 for the whole book, taken from across all its pages. A long chapter or book asks for 8 to 10 key points and 6 to 10 table rows covering every part.
+- **Real chapters:** a heading that starts with a numbered Chapter, Unit, Part, Section, Module or Lesson is always kept as a chapter, even when its name repeats. The test book now splits into its 12 units. Running page headers such as "306 PHARMACOLOGY…" are still removed.
+
+**Note for testing:** books added before this fix keep their old chapter list. Remove the 133-page test book and add it again to see its units.
+
+**Checked:** 5 new tests (table and memory aid shown, the AI-helps message with nothing saved, no stand-in sheet, numbered units kept, running headers still dropped). 792 of 793 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean. The test book's real headings now give 12 units.
+
+---
+
 ## 2026-12-09 · Testing fix: Revision sheet from this page, this chapter or the whole book
 
 **Owner (9 Dec, phone):** the Revision sheet only listed chapters. A 133-page book showed as one "chapter", so there was no way to make a sheet for the page being read. The student should be able to choose a page, a chapter or the whole book, and get a sheet made from that choice.

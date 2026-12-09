@@ -20,8 +20,17 @@ export interface TransformChapterEdition {
   summary: string;
   keyPoints: string[];
   selfCheck: string[];
+  /** Topic / remember rows and a memory aid, when the study helper wrote them. */
+  revisionTable?: Array<{ topic: string; remember: string }>;
+  memoryAid?: string;
+  /** "ai" for a sheet the study helper wrote; older or on-device sheets have no value. */
+  madeBy?: "ai";
   createdAt: string;
 }
+
+/** Sizes of the text sent for a revision sheet: more than a one-tap study answer. */
+export const SHEET_CHAPTER_MAX_CHARS = 9000;
+export const SHEET_BOOK_MAX_CHARS = 14000;
 
 function cacheKey(
   documentHashOrId: string,
@@ -144,12 +153,17 @@ export function editionFromLensRevision(params: {
     summary: revision.quickSummary,
     keyPoints:
       revision.keyPoints.length > 0
-        ? revision.keyPoints.slice(0, 6)
+        ? revision.keyPoints.slice(0, 10)
         : (params.payload.key_points ?? []).slice(0, 6),
     selfCheck:
       revision.examPractice.length > 0
-        ? revision.examPractice.slice(0, 4)
+        ? revision.examPractice.slice(0, 6)
         : [`In one sentence, what does “${params.chapter.title}” claim?`],
+    revisionTable: (revision.revisionTable ?? [])
+      .filter((row) => row?.topic && row?.remember)
+      .slice(0, 10),
+    memoryAid: revision.memoryAid?.trim() || undefined,
+    madeBy: "ai",
     createdAt: new Date().toISOString(),
   };
 }

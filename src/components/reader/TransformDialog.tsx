@@ -7,8 +7,9 @@ import type { AiGatewayExecutionResult } from "@/lib/ai/gateway";
 import type { LocalPdfDocumentRecord } from "@/lib/reader/storage";
 import { bookScope, chapterScope, pageScope, type StudyScope } from "@/lib/reader/study-scope";
 import {
-  composeScopeRevisionSheet,
   editionFromLensRevision,
+  SHEET_BOOK_MAX_CHARS,
+  SHEET_CHAPTER_MAX_CHARS,
   readTransformEdition,
   scopeCandidateChunks,
   scopeSheetTitle,
@@ -43,6 +44,7 @@ export default function TransformDialog({
   const [kind, setKind] = useState<SheetScopeKind>("page");
   const [edition, setEdition] = useState<TransformChapterEdition | null>(null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [boundKey, setBoundKey] = useState(`${pdfDocument?.id ?? ""}:${activePage}`);
   const liveDocumentId = useRef(pdfDocument?.id ?? null);
   useEffect(() => {
@@ -53,14 +55,16 @@ export default function TransformDialog({
     setBoundKey(key);
     setEdition(null);
     setBusy(false);
+    setProblem(null);
   }
 
   const scopes = useMemo(() => {
     const out: Record<SheetScopeKind, StudyScope | null> = { page: null, chapter: null, book: null };
     if (!pdfDocument) return out;
     out.page = pageScope(pdfDocument, activePage);
-    out.chapter = chapterScope(pdfDocument, activePage);
-    out.book = bookScope(pdfDocument, pdfDocument.title);
+    // A revision sheet reads more of the chapter or book than a one-tap study answer.
+    out.chapter = chapterScope(pdfDocument, activePage, SHEET_CHAPTER_MAX_CHARS);
+    out.book = bookScope(pdfDocument, pdfDocument.title, SHEET_BOOK_MAX_CHARS);
     return out;
   }, [pdfDocument, activePage]);
 
@@ -68,12 +72,15 @@ export default function TransformDialog({
 
   const scope = scopes[kind];
   const title = scope ? scopeSheetTitle(scope) : null;
-  const saved = pdfDocument && title ? readTransformEdition(pdfDocument.id, title, undefined, pdfDocument.fileHash) : null;
+  const savedAny = pdfDocument && title ? readTransformEdition(pdfDocument.id, title, undefined, pdfDocument.fileHash) : null;
+  // Only sheets the study helper wrote are reused; a rough on-device one is made again.
+  const saved = savedAny?.madeBy === "ai" ? savedAny : null;
   const shown = edition && edition.chapterTitle === title ? edition : null;
 
   const pick = (next: SheetScopeKind) => {
     setKind(next);
     setEdition(null);
+    setProblem(null);
   };
 
   const generate = async () => {
@@ -82,13 +89,7 @@ export default function TransformDialog({
       setEdition(saved);
       return;
     }
-    const localFallback = composeScopeRevisionSheet({
-      documentId: pdfDocument.id,
-      documentHash: pdfDocument.fileHash,
-      title,
-      pageNumber: scope.pageNumber,
-      text: scope.text,
-    });
+    setProblem(null);
     const chapterItem = { title, pageNumber: scope.pageNumber };
     setBusy(true);
     const requestedId = pdfDocument.id;
@@ -108,9 +109,15 @@ export default function TransformDialog({
           candidateChunks: scopeCandidateChunks(pdfDocument, scope.pages),
         }),
       });
+      const data = (await response.json().catch(() => ({}))) as Partial<AiGatewayExecutionResult> & { error?: string };
+      if (liveDocumentId.current !== requestedId) return;
+      if (!response.ok) {
+        // Out of AI helps for today, the monthly limit, or signed out: say so plainly.
+        setProblem(data.error || "The revision sheet couldn't be made just now. Please try again in a minute.");
+        return;
+      }
       notifyAiHelpUsed();
-      const data = (await response.json()) as AiGatewayExecutionResult & { error?: string };
-      const fromServer = data.payload
+      const fromServer = data.payload && !data.payload.used_fallback
         ? editionFromLensRevision({
             documentId: pdfDocument.id,
             documentHash: pdfDocument.fileHash,
@@ -118,11 +125,14 @@ export default function TransformDialog({
             payload: data.payload,
           })
         : null;
-      if (liveDocumentId.current !== requestedId) return;
-      setEdition(writeTransformEdition(fromServer ?? localFallback));
+      if (!fromServer) {
+        setProblem("The study helper couldn't write this sheet just now. Please try again in a minute.");
+        return;
+      }
+      setEdition(writeTransformEdition(fromServer));
     } catch {
       if (liveDocumentId.current !== requestedId) return;
-      setEdition(writeTransformEdition(localFallback));
+      setProblem("No connection. Please check your internet and try again.");
     } finally {
       if (liveDocumentId.current === requestedId) setBusy(false);
     }
@@ -202,15 +212,43 @@ export default function TransformDialog({
           {busy ? busyLabel : saved && !shown ? "Show revision sheet" : "Make revision sheet"}
         </button>
         <p className="mt-2 text-xs text-muted">Made from your book&apos;s own text. The original PDF is never changed.</p>
+        {problem ? (
+          <p className="mt-3 rounded-xl border border-danger/25 bg-danger-bg px-3 py-2 text-sm text-danger" role="alert" data-testid="transform-problem">
+            {problem}
+          </p>
+        ) : null}
         {shown ? (
           <div data-testid="transform-edition" className="mt-4 space-y-3">
             <h3 className="font-display text-base text-heading">{shown.chapterTitle}</h3>
             <p className="text-sm leading-relaxed text-ink">{shown.summary}</p>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-accent">Key points</h4>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
               {shown.keyPoints.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
+            {shown.revisionTable && shown.revisionTable.length > 0 ? (
+              <>
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-accent">Remember</h4>
+                <table className="w-full border-collapse text-left text-sm" data-testid="transform-table">
+                  <tbody>
+                    {shown.revisionTable.map((row) => (
+                      <tr key={`${row.topic}-${row.remember}`} className="border-t border-line align-top">
+                        <th scope="row" className="w-2/5 py-2 pr-3 font-semibold text-heading">{row.topic}</th>
+                        <td className="py-2 text-ink">{row.remember}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
+            {shown.memoryAid ? (
+              <p className="rounded-xl bg-beige-2 px-3 py-2 text-sm text-ink" data-testid="transform-memory-aid">
+                <span className="font-semibold text-heading">Memory aid: </span>
+                {shown.memoryAid}
+              </p>
+            ) : null}
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-accent">Test yourself</h4>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
               {shown.selfCheck.map((item) => (
                 <li key={item}>{item}</li>

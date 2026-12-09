@@ -48,7 +48,13 @@ beforeEach(() => {
       return new Response(
         JSON.stringify({
           payload: {
-            revision: { quickSummary: `Summary of ${String(body.sectionHeading)}`, keyPoints: ["Point A"], examPractice: ["Question A?"] },
+            revision: {
+              quickSummary: `Summary of ${String(body.sectionHeading)}`,
+              keyPoints: ["Point A"],
+              examPractice: ["Question A?"],
+              revisionTable: [{ topic: "Cell", remember: "Basic unit of life" }],
+              memoryAid: "Cells build tissues",
+            },
             key_points: [],
           },
         }),
@@ -110,5 +116,46 @@ describe("revision sheet from a page, a chapter or the whole book", () => {
     fireEvent.click(screen.getByTestId("transform-generate"));
     await waitFor(() => expect(screen.getByTestId("transform-edition")).toBeTruthy());
     expect(sent).toHaveLength(1);
+  });
+
+  it("shows the table and memory aid the study helper wrote", async () => {
+    render(<TransformDialog open pdfDocument={book} activePage={1} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("transform-generate"));
+    await waitFor(() => expect(screen.getByTestId("transform-table").textContent).toContain("Basic unit of life"));
+    expect(screen.getByTestId("transform-memory-aid").textContent).toContain("Cells build tissues");
+  });
+
+  it("says why when there are no AI helps left, and shows no made-up sheet", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ error: "You've used today's 5 AI helps.", code: "daily_allowance" }), {
+          status: 429,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
+    render(<TransformDialog open pdfDocument={book} activePage={1} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("transform-scope-book"));
+    fireEvent.click(screen.getByTestId("transform-generate"));
+    await waitFor(() => expect(screen.getByTestId("transform-problem").textContent).toContain("5 AI helps"));
+    expect(screen.queryByTestId("transform-edition")).toBeNull();
+    expect(vault.size).toBe(0);
+  });
+
+  it("doesn't pass off the helper's stand-in answer as a revision sheet", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ payload: { used_fallback: true, revision: { quickSummary: "x", keyPoints: [], examPractice: [] } } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    );
+    render(<TransformDialog open pdfDocument={book} activePage={1} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("transform-generate"));
+    await waitFor(() => expect(screen.getByTestId("transform-problem").textContent).toContain("try again"));
+    expect(screen.queryByTestId("transform-edition")).toBeNull();
   });
 });
