@@ -4,6 +4,13 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: one sample book instead of five unrelated ones
+
+**Tester report (owner, 9 Dec, phone video):** the Books list in the reader showed books the student never added: "Energy & Constitution Study Companion", "Newton's First Law", "Campaign Blueprint" (a marketing page), "Area of a Rectangle" and "Work and Energy — Sample Chapter".
+
+**Fixed:** only "Work and Energy — Sample Chapter" is still added. It was made for a student's first try (press and hold a line, then tap Explain). The other 4 sample books are no longer added, and copies already saved on a phone or computer are removed the next time the reader opens. Books the student added are not touched.
+
+**Checked:** reader, library and subject tests pass (127). The type check is clean. On a phone-sized screen, Book tools now lists only the sample chapter and "Open another PDF".
 ## 2026-12-09 · Testing fix: Learn from Videos starts with your own lectures, not an unrelated sample video
 
 **Tester report (owner, 9 Dec, phone video):** opening Learn from Videos showed "Mechanics Lec 1: Newton's Laws" by Prof. A. Mehta, but the video that played was an unrelated "YouTube Developers Live" clip. It jumped to 4:18 and said the lecture was 6:00 long, while the video is 22:24.
