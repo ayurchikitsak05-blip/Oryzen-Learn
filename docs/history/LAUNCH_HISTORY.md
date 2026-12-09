@@ -4,6 +4,24 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing: unlimited AI helps on the Preview site only
+
+**Owner (9 Dec):** "We want unlimited use of AI to test this. So we don't want 5 AI helps."
+
+**Changed (Preview only):**
+- On the Preview site, AI helps have no daily limit. The "AI helps left" line reads "Testing site: AI helps are unlimited".
+- Typing out handwritten notes has no 10-pages-a-day limit on Preview.
+- The monthly safety net on Preview is ₹1,000 per account, instead of ₹25 (Free) or ₹70 (Pro). It stops a runaway bill if a Preview link spreads beyond testers.
+- This is switched on by where the app runs (Vercel's Preview setting), so no setting needs changing.
+
+**Production is unchanged:** Free keeps 5 AI helps a day and Pro keeps 40, with the same monthly caps and 10 handwritten pages a day. The pricing page and FAQ still show the real limits.
+
+**Note for the owner:** anyone who signs up on the Preview link gets unlimited AI, paid from the same AI account. Keep the Preview link among testers.
+
+**Checked:** 3 new tests (unlimited on Preview; the real limits on Production and when running locally; the testing message). 795 of 796 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean.
+
+---
+
 ## 2026-12-09 · Testing fix: full revision sheets, honest errors, and real chapters
 
 **Tester report (owner, 9 Dec, phone):** the Revision sheet for the whole 133-page book was tiny: one line and three bullets. Trying a different chapter gave the same sheet.

@@ -15,7 +15,7 @@ import {
   allowancePlanFor,
   allowanceStatus,
   helpsUsedToday,
-  MONTHLY_AI_CAP_INR,
+  monthlyCapInr,
   MONTHLY_CAP_MESSAGE,
 } from "@/lib/ai/daily-allowance";
 import type { Dosha } from "@/lib/prakriti/config";
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
       supabase,
       maxProviderAttempts: body.maxProviderAttempts === 1 ? 1 : undefined,
       dailyAllowance,
-      walletCapInr: MONTHLY_AI_CAP_INR[plan],
+      walletCapInr: monthlyCapInr(plan),
     });
 
     if (result.fallbackReason === "daily_allowance") {
