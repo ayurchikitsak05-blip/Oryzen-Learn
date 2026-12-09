@@ -120,6 +120,7 @@ import {
 } from "@/lib/reader/marks";
 import { ensureAccountVault, isAccountVaultUnlocked, lockAccountVault } from "@/lib/privacy/account-vault";
 import { fetchSignedInUser } from "@/lib/supabase/session";
+import { takePendingReaderUpload } from "@/lib/reader/pending-upload";
 import {
   SAMPLE_CHAPTER_FILE,
   SAMPLE_CHAPTER_TITLE,
@@ -871,6 +872,14 @@ export default function PdfViewer({
       void uploadHandlerRef.current({ target: node } as React.ChangeEvent<HTMLInputElement>);
     });
   }, []);
+
+  // A book chosen with "Add another book" on Today: open it once the library has loaded.
+  useEffect(() => {
+    if (!scopeReady || libraryOpening) return;
+    const file = takePendingReaderUpload();
+    if (!file) return;
+    void uploadHandlerRef.current({ target: { files: [file] } } as unknown as React.ChangeEvent<HTMLInputElement>);
+  }, [libraryOpening, scopeReady]);
 
   const resolvedPrakritiDosha: Dosha =
     theme.cssVariable === "--theme-pitta"

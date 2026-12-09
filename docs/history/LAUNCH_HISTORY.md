@@ -4,6 +4,20 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: "Add another book" right on Today
+
+**Owner (9 Dec, phone):** Today shows the book you were reading, but there is no obvious way to add another book. It should be easy to see.
+
+**Built:**
+- **An "Add another book" button** under Continue reading in the Today card, with a book-and-plus icon and a dashed outline: "Add another book · Choose a PDF of your textbook".
+- **One tap opens the phone's file picker** straight from Today. Once a PDF is picked, the reader opens with that book ready. Phones only allow the file picker from a direct tap, so the file is chosen on Today and handed to the reader.
+- Before the first book, Today keeps its existing "Add your first book" tile.
+- **Also fixed:** on phones, the Today card could grow wider than the screen when a book title was long. Titles now end with "…" and the card fits.
+
+**Checked:** 2 new Today tests (the button hands the chosen PDF to the reader; it doesn't show before the first book). 777 of 778 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean. At 360 px: tapped Add another book, chose a PDF, and the reader opened it. The card is 328 px on a 360 px screen, with no sideways scrolling.
+
+---
+
 ## 2026-12-09 · Testing fix: one sample book instead of five unrelated ones
 
 **Tester report (owner, 9 Dec, phone video):** the Books list in the reader showed books the student never added: "Energy & Constitution Study Companion", "Newton's First Law", "Campaign Blueprint" (a marketing page), "Area of a Rectangle" and "Work and Energy — Sample Chapter".

@@ -1,7 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { FIRST_RUN_DRAFT_KEY } from "@/lib/onboarding/first-run";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
+
 import { TodayHome, greeting } from "../TodayHome";
+import { takePendingReaderUpload } from "@/lib/reader/pending-upload";
 
 const empty = {
   bookTitle: null,
@@ -73,6 +78,25 @@ describe("TodayHome", () => {
     expect(screen.getAllByRole("link", { name: /Start/ })).toHaveLength(1);
     expect(screen.getByTestId("today-book").textContent).toMatch(/Physics Part 1/);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("50");
+  });
+
+  it("offers Add another book next to the book, and hands the chosen PDF to the reader", () => {
+    render(
+      <TodayHome
+        continuation={{ bookTitle: "Physics Part 1", sprintLabel: null, nextBlock: null, studiedMinutes: null, dailyGoal: null }}
+      />
+    );
+    expect(screen.getByTestId("today-add-book").textContent).toMatch(/Add another book/);
+    const file = new File(["%PDF-1.4"], "Chemistry.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByTestId("today-add-book-input"), { target: { files: [file] } });
+    expect(push).toHaveBeenCalledWith("/reader");
+    expect(takePendingReaderUpload()).toBe(file);
+    expect(takePendingReaderUpload()).toBeNull();
+  });
+
+  it("doesn't show Add another book before there is a first book", () => {
+    render(<TodayHome continuation={empty} />);
+    expect(screen.queryByTestId("today-add-book")).toBeNull();
   });
 
   it("keeps the plan hidden while the private record is locked, with a retry", () => {
