@@ -38,13 +38,12 @@ import { fetchSignedInUser } from "@/lib/supabase/session";
 
 export default function ParallelVideoStudioPage() {
   const [activeDosha, setActiveDosha] = useState<Dosha>("Vata");
-  const [lectures, setLectures] = useState<VideoLectureRecord[]>(
-    () => DEFAULT_VIDEO_LECTURES
-  );
-  const [activeLectureId, setActiveLectureId] = useState<string>(
-    DEFAULT_VIDEO_LECTURES[0].id
-  );
-  const [currentTimeSeconds, setCurrentTimeSeconds] = useState<number>(258);
+  // Students start with their own lectures only. The built-in sample (a stand-in video with
+  // example notes) is for demo visitors; real students saw it as a wrong, unrelated video
+  // (tester report, 9 Dec 2026).
+  const [lectures, setLectures] = useState<VideoLectureRecord[]>([]);
+  const [activeLectureId, setActiveLectureId] = useState<string>("");
+  const [currentTimeSeconds, setCurrentTimeSeconds] = useState<number>(0);
   const [telemetryToast, setTelemetryToast] = useState<string | null>(null);
   const ownerIdRef = useRef<string | null>(null);
   // Where each lecture's topics came from (lecture id → text shown under the title).
@@ -101,6 +100,7 @@ export default function ParallelVideoStudioPage() {
 
   const updateTopics = (change: (notes: TimestampedLectureNote[]) => TimestampedLectureNote[] | null) => {
     const lecture = activeLecture;
+    if (!lecture) return;
     const next = change(lecture.notes);
     if (!next) return;
     setLectures((prev) => prev.map((row) => (row.id === lecture.id ? { ...row, notes: next } : row)));
@@ -110,6 +110,7 @@ export default function ParallelVideoStudioPage() {
   };
 
   const handleSaveOutline = async () => {
+    if (!activeLecture) return;
     const result = await saveToNotebook({
       subjectTitle: "Lectures",
       title: `${activeLecture.title} · topics`,
@@ -144,7 +145,11 @@ export default function ParallelVideoStudioPage() {
   useEffect(() => {
     let active = true;
     void fetchSignedInUser().then(async (user) => {
-      if (!active || !user?.userId) return;
+      if (!active) return;
+      if (!user?.userId || user.demo) {
+        setLectures((prev) => [...DEFAULT_VIDEO_LECTURES.filter((sample) => !prev.some((row) => row.id === sample.id)), ...prev]);
+        return;
+      }
       ownerIdRef.current = user.userId;
       const saved = await loadVideoCaptionNotes(user.userId);
       if (!active || saved.length === 0) return;
@@ -162,6 +167,9 @@ export default function ParallelVideoStudioPage() {
         const fresh = restored.filter((lecture) => !known.has(lecture.youtubeVideoId));
         return fresh.length > 0 ? [...prev, ...fresh] : prev;
       });
+      // Open the most recent saved lecture unless the student already picked or added one.
+      const latest = restored[restored.length - 1];
+      setActiveLectureId((current) => current || latest.id);
       // Lectures saved before titles worked are named "Your lecture": look the real name up once.
       // This also keeps the student's own marked topics (loadChapters merges them).
       window.setTimeout(() => {
@@ -187,13 +195,15 @@ export default function ParallelVideoStudioPage() {
   );
   const theme = profile.activeConfiguration.theme;
 
-  const activeLecture =
-    lectures.find((l) => l.id === activeLectureId) ?? lectures[0];
+  const activeLecture: VideoLectureRecord | null =
+    lectures.find((l) => l.id === activeLectureId) ?? lectures[0] ?? null;
+  const isSample = Boolean(activeLecture && DEFAULT_VIDEO_LECTURES.some((sample) => sample.id === activeLecture.id));
 
   const handleModifyNote = async (
     noteId: string,
     action: NoteModificationAction
   ) => {
+    if (!activeLecture) return;
     let targetBadge = "[00:00]";
     setLectures((prev) =>
       prev.map((lec) => {
@@ -258,6 +268,7 @@ export default function ParallelVideoStudioPage() {
   };
 
   const handleSaveNote = async (note: TimestampedLectureNote) => {
+    if (!activeLecture) return;
     const result = await saveToNotebook({
       subjectTitle: activeLecture.title,
       title: `${activeLecture.title} · ${note.timestampBadge}`,
@@ -298,6 +309,7 @@ export default function ParallelVideoStudioPage() {
     >
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="min-w-0 space-y-8">
+        {activeLecture ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <label className="min-w-0 flex-1">
             <span className="sr-only">Lecture</span>
@@ -317,15 +329,29 @@ export default function ParallelVideoStudioPage() {
               ))}
             </select>
           </label>
-          <p className="px-2 text-xs text-muted">
-            <span className="mr-2 rounded-full bg-beige-2 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
-              Demo
-            </span>
-            {activeLecture.facultyName}
-          </p>
+          {isSample ? (
+            <p className="px-2 text-xs text-muted">
+              <span className="mr-2 rounded-full bg-beige-2 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-accent">
+                Demo
+              </span>
+              Sample notes. The video is a stand-in.
+            </p>
+          ) : null}
         </div>
+        ) : (
+          <div className="surface-card space-y-2 p-5" data-testid="video-start">
+            <h2 className="font-display text-xl text-heading">Add your first lecture</h2>
+            <ol className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-muted">
+              <li>On YouTube, open the lecture and tap Share, then Copy link.</li>
+              <li>Paste the link in the box below and tap Load.</li>
+              <li>Topics come from the video&apos;s own chapter list, free. You can also mark your own as you watch.</li>
+            </ol>
+            <p className="text-xs text-muted">Your lectures are saved to your account and listed here next time.</p>
+          </div>
+        )}
 
-        {activeLecture.sourceType === "youtube" &&
+        {activeLecture &&
+        activeLecture.sourceType === "youtube" &&
         activeLecture.youtubeVideoId &&
         activeLecture.id.startsWith("lec-student-") ? (
           <LectureNotesCard
@@ -341,9 +367,16 @@ export default function ParallelVideoStudioPage() {
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <VideoPlayer
-            youtubeUrlOrId={activeLecture.youtubeUrl}
+            youtubeUrlOrId={activeLecture?.youtubeUrl ?? null}
             currentTimeSeconds={currentTimeSeconds}
-            durationSeconds={activeLecture.durationSeconds}
+            durationSeconds={activeLecture?.durationSeconds ?? 0}
+            onDurationKnown={(seconds) => {
+              const id = activeLecture?.id;
+              if (!id) return;
+              setLectures((prev) =>
+                prev.map((row) => (row.id === id && row.durationSeconds !== seconds ? { ...row, durationSeconds: seconds } : row))
+              );
+            }}
             onTimeUpdate={setCurrentTimeSeconds}
             onRewindFriction={handleRewindFriction}
             onChangeYouTubeUrl={(url, videoId) => {
@@ -375,7 +408,7 @@ export default function ParallelVideoStudioPage() {
             }}
             theme={theme}
           />
-          {activeLecture.id.startsWith("lec-student-") && isTopicsOnly(activeLecture.notes) ? (
+          {!activeLecture ? null : activeLecture.id.startsWith("lec-student-") && isTopicsOnly(activeLecture.notes) ? (
             <LectureTopics
               lectureTitle={activeLecture.title}
               topics={activeLecture.notes}
