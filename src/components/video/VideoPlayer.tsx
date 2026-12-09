@@ -29,6 +29,8 @@ export interface VideoPlayerProps {
   onRewindFriction?: (fromSeconds: number, toSeconds: number) => void;
   onChangeYouTubeUrl?: (newUrl: string, extractedId: string) => void;
   onLocalFileSelected?: (fileName: string) => void;
+  /** The real length of the video, once the player reports it. */
+  onDurationKnown?: (seconds: number) => void;
   theme: PrakritiThemePalette;
 }
 
@@ -40,16 +42,22 @@ export default function VideoPlayer({
   onRewindFriction,
   onChangeYouTubeUrl,
   onLocalFileSelected,
+  onDurationKnown,
 }: VideoPlayerProps) {
   const [sourceMode, setSourceMode] = useState<"youtube" | "local_mp4">(
     "youtube"
   );
-  const [urlInput, setUrlInput] = useState<string>(
-    youtubeUrlOrId ?? "https://www.youtube.com/watch?v=M7lc1UVf-VE"
+  const [urlInput, setUrlInput] = useState<string>(youtubeUrlOrId ?? "");
+  // No lecture yet: the player waits for a link instead of playing a stand-in video.
+  const [activeYouTubeId, setActiveYouTubeId] = useState<string | null>(
+    extractYouTubeVideoId(youtubeUrlOrId ?? "")
   );
-  const [activeYouTubeId, setActiveYouTubeId] = useState<string>(
-    extractYouTubeVideoId(youtubeUrlOrId ?? "") ?? "M7lc1UVf-VE"
-  );
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const reportedDurationRef = useRef<number>(0);
+  const onDurationKnownRef = useRef(onDurationKnown);
+  useEffect(() => {
+    onDurationKnownRef.current = onDurationKnown;
+  }, [onDurationKnown]);
   const [localVideoObjectUrl, setLocalVideoObjectUrl] = useState<string | null>(
     null
   );
@@ -120,7 +128,7 @@ export default function VideoPlayer({
       if (!payload || typeof payload !== "object") return;
       const data = payload as {
         event?: string;
-        info?: { currentTime?: number } | number;
+        info?: { currentTime?: number; duration?: number } | number;
       };
       if (data.event === "onStateChange" && typeof data.info === "number") {
         if (data.info === 1) setIsPlaying(true);
@@ -128,6 +136,14 @@ export default function VideoPlayer({
         return;
       }
       if (data.event !== "infoDelivery" || !data.info || typeof data.info === "number") return;
+      const reportedDuration = data.info.duration;
+      if (typeof reportedDuration === "number" && reportedDuration > 0) {
+        const whole = Math.round(reportedDuration);
+        if (whole !== reportedDurationRef.current) {
+          reportedDurationRef.current = whole;
+          onDurationKnownRef.current?.(whole);
+        }
+      }
       if (typeof data.info.currentTime !== "number") return;
       const next = Math.min(durationSeconds, Math.max(0, Math.floor(data.info.currentTime)));
       if (Math.abs(next - reportedTimeRef.current) < 1) return;
@@ -193,16 +209,20 @@ export default function VideoPlayer({
     const field = e.currentTarget.querySelector("input");
     const raw = field instanceof HTMLInputElement ? field.value : urlInput;
     const id = extractYouTubeVideoId(raw);
-    if (id) {
-      preferredVideoIdRef.current = id;
-      setSourceMode("youtube");
-      setActiveYouTubeId(id);
-      setUrlInput(raw.trim());
-      reportedTimeRef.current = 0;
-      lastTrackedTimeRef.current = 0;
-      onChangeYouTubeUrl?.(raw.trim(), id);
-      onTimeUpdate(0);
+    if (!id) {
+      setLinkError(raw.trim() ? "That doesn't look like a YouTube link. Copy it from the Share button on YouTube." : "Paste a YouTube link first.");
+      return;
     }
+    setLinkError(null);
+    reportedDurationRef.current = 0;
+    preferredVideoIdRef.current = id;
+    setSourceMode("youtube");
+    setActiveYouTubeId(id);
+    setUrlInput(raw.trim());
+    reportedTimeRef.current = 0;
+    lastTrackedTimeRef.current = 0;
+    onChangeYouTubeUrl?.(raw.trim(), id);
+    onTimeUpdate(0);
   };
 
   const handleLocalMp4Select = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -282,8 +302,8 @@ export default function VideoPlayer({
               aria-label="Lecture link"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="Paste a lecture link"
-              className="field-input pr-4 pl-9 text-sm"
+              placeholder="Paste a YouTube lecture link"
+              className="field-input has-leading-icon pr-4 text-sm"
             />
           </div>
           <button
@@ -294,9 +314,22 @@ export default function VideoPlayer({
           </button>
         </form>
       )}
+      {sourceMode === "youtube" && linkError ? (
+        <p className="text-xs text-danger" role="alert" data-testid="video-link-error">
+          {linkError}
+        </p>
+      ) : null}
 
       <div className="relative aspect-video overflow-hidden rounded-2xl bg-heading">
-        {sourceMode === "youtube" ? (
+        {sourceMode === "youtube" && !activeYouTubeId ? (
+          <div
+            className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-white/80"
+            data-testid="video-empty-player"
+          >
+            <Video className="h-8 w-8 text-white/60" />
+            <p>Paste a YouTube lecture link above and tap Load.</p>
+          </div>
+        ) : sourceMode === "youtube" ? (
           <iframe
             key={activeYouTubeId}
             ref={youtubeFrameRef}
@@ -325,6 +358,8 @@ export default function VideoPlayer({
             controls
             onLoadedMetadata={(e) => {
               e.currentTarget.playbackRate = speed;
+              const length = Math.round(e.currentTarget.duration);
+              if (Number.isFinite(length) && length > 0) onDurationKnown?.(length);
             }}
             onTimeUpdate={(e) => {
               const sec = Math.floor(e.currentTarget.currentTime);

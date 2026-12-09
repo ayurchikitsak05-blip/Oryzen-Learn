@@ -29,7 +29,6 @@ import {
   type LiveStudyContext,
 } from "@/lib/reader/study-context";
 import {
-  buildEmbeddedAyurvedaSamplePdf,
   getLocalPdfBinary,
   listLocalPdfDocuments,
   removeLocalPdfDocument,
@@ -124,7 +123,6 @@ import { fetchSignedInUser } from "@/lib/supabase/session";
 import {
   SAMPLE_CHAPTER_FILE,
   SAMPLE_CHAPTER_TITLE,
-  buildRectangleAreaSamplePdf,
   buildSampleTextbookChapterPdf,
 } from "@/lib/reader/sample-chapter";
 
@@ -640,80 +638,20 @@ export default function PdfViewer({
           await removeLocalPdfDocument(doc.id);
         }
       }
+      // Only one sample book: the Work and Energy chapter made for a first try. The other
+      // demo files (Energy & Constitution, Newton, Campaign Blueprint, Area of a Rectangle)
+      // looked like unrelated books in a student's library (tester report, 9 Dec 2026).
+      const retiredSamples = new Set([
+        "energy-constitution-sample.pdf",
+        "newton-first-law.pdf",
+        "marketing-blueprint.pdf",
+        "mathematics-rectangle-area.pdf",
+      ]);
+      for (const doc of await listLocalPdfDocuments()) {
+        if (retiredSamples.has(doc.fileName)) await removeLocalPdfDocument(doc.id);
+      }
       const existing = await listLocalPdfDocuments();
       const titles = new Set(existing.map((doc) => doc.title.toLowerCase()));
-
-      const newtonLines = [
-        "NEWTON'S FIRST LAW | An object keeps a constant velocity unless a net force acts on it. That is Newton's first law, and it is the reason a free-body diagram starts by asking what is actually pushing or pulling.",
-        "FORCE AND MASS | A net force changes velocity. Mass resists that change. This is the second law in everyday language.",
-        "ACTION AND REACTION | Forces come in pairs. If you push a wall, the wall pushes back with equal size and opposite direction.",
-      ];
-      const marketingLines = [
-        "CAMPAIGN BLUEPRINT | A landing page should lead with one customer outcome, then show proof, then one clear call to action.",
-        "PROOF BEFORE THE ASK | Testimonials, a short metric, or a worked example should sit between the promise and the button.",
-        "ONE ASK | Do not split attention across three offers. The selected idea is one outcome, then proof, then one ask.",
-      ];
-
-      if (!titles.has("energy & constitution study companion") && existing.length === 0) {
-        const sampleBytes = buildEmbeddedAyurvedaSamplePdf();
-        const indexed = indexPlainPages("energy-constitution-companion", [
-          "CHAPTER 1: ENERGY AND CONSTITUTION | Vata, Pitta, and Kapha are three study energies. Balance supports clear grasping (Dhee), steady focus (Dhriti), and reliable recall (Smriti) in any subject.",
-          "CHAPTER 2: SCREEN ENDURANCE | Alochaka Pitta governs visual endurance. Anti-glare surfaces and short gaze breaks protect clarity during long reading in any faculty.",
-          "CHAPTER 3: PRAKRITI ADAPTIVE STUDY | Vata grasps rapidly via analogies; Pitta analyzes via comparison tables; Kapha retains via worked examples.",
-        ]);
-        await saveLocalPdfDocument({
-          title: "Energy & Constitution Study Companion",
-          fileName: "energy-constitution-sample.pdf",
-          pdfBytes: sampleBytes,
-          pageCount: indexed.pageCount,
-          chapters: indexed.chapters,
-          chunks: indexed.chunks,
-        });
-      }
-
-      if (![...titles].some((title) => title.includes("newton"))) {
-        const newtonBytes = buildEmbeddedAyurvedaSamplePdf(newtonLines);
-        const indexed = indexPlainPages("newton-first-law", newtonLines);
-        await saveLocalPdfDocument({
-          title: "Newton's First Law",
-          fileName: "newton-first-law.pdf",
-          pdfBytes: newtonBytes,
-          pageCount: indexed.pageCount,
-          chapters: indexed.chapters,
-          chunks: indexed.chunks,
-        });
-      }
-
-      if (![...titles].some((title) => /campaign|marketing|blueprint/.test(title))) {
-        const marketingBytes = buildEmbeddedAyurvedaSamplePdf(marketingLines);
-        const indexed = indexPlainPages("campaign-blueprint", marketingLines);
-        await saveLocalPdfDocument({
-          title: "Campaign Blueprint",
-          fileName: "marketing-blueprint.pdf",
-          pdfBytes: marketingBytes,
-          pageCount: indexed.pageCount,
-          chapters: indexed.chapters,
-          chunks: indexed.chunks,
-        });
-      }
-
-      const mathLines = [
-        "AREA OF A RECTANGLE | The area of a rectangle is length times width. If the length is 8 cm and the width is 5 cm, the area is 40 square centimetres.",
-        "UNITS | Keep the units with the number. 40 square centimetres is not the same as 40 centimetres.",
-        "CHECK | Cover the formula and say it: area equals length times width.",
-      ];
-      if (![...titles].some((title) => title.includes("rectangle") || title.includes("area"))) {
-        const mathBytes = buildRectangleAreaSamplePdf();
-        const indexed = indexPlainPages("area-of-a-rectangle", mathLines);
-        await saveLocalPdfDocument({
-          title: "Area of a Rectangle",
-          fileName: "mathematics-rectangle-area.pdf",
-          pdfBytes: mathBytes,
-          pageCount: indexed.pageCount,
-          chapters: indexed.chapters,
-          chunks: indexed.chunks,
-        });
-      }
 
       if (![...titles].some((title) => title.includes("work and energy") || title.includes("sample chapter"))) {
         const chapterBytes = buildSampleTextbookChapterPdf();

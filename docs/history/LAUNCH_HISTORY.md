@@ -4,6 +4,27 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: one sample book instead of five unrelated ones
+
+**Tester report (owner, 9 Dec, phone video):** the Books list in the reader showed books the student never added: "Energy & Constitution Study Companion", "Newton's First Law", "Campaign Blueprint" (a marketing page), "Area of a Rectangle" and "Work and Energy — Sample Chapter".
+
+**Fixed:** only "Work and Energy — Sample Chapter" is still added. It was made for a student's first try (press and hold a line, then tap Explain). The other 4 sample books are no longer added, and copies already saved on a phone or computer are removed the next time the reader opens. Books the student added are not touched.
+
+**Checked:** reader, library and subject tests pass (127). The type check is clean. On a phone-sized screen, Book tools now lists only the sample chapter and "Open another PDF".
+## 2026-12-09 · Testing fix: Learn from Videos starts with your own lectures, not an unrelated sample video
+
+**Tester report (owner, 9 Dec, phone video):** opening Learn from Videos showed "Mechanics Lec 1: Newton's Laws" by Prof. A. Mehta, but the video that played was an unrelated "YouTube Developers Live" clip. It jumped to 4:18 and said the lecture was 6:00 long, while the video is 22:24.
+
+**Cause:** the page always opened on a built-in sample lecture made during development. The sample uses a stand-in video with example notes, a fixed 6-minute length and a fixed start at 4:18. Real students saw it before adding anything of their own.
+
+**Fixed:**
+- **Real students see only their own lectures.** A new student sees "Add your first lecture": tap Share on YouTube, copy the link, paste it and tap Load. A returning student opens on their most recent saved lecture. The video area stays empty until a link is loaded, instead of playing a stand-in.
+- **The sample stays only for demo visitors.** It is labelled "Demo · Sample notes. The video is a stand-in."
+- **Lectures start at 0:00, and the length shown is the video's real length.** This works for YouTube and for local video files. Before, every added lecture was assumed to be 60 minutes long.
+- **A link that isn't from YouTube now gets a clear message** instead of nothing happening.
+- **The link icon no longer covers the first letter** in the paste box.
+
+**Checked:** 4 new tests cover the player (empty start, loading a youtu.be link, a non-YouTube link, the real length). 779 of 780 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean. Opened at 360 px as a student (start card, empty player) and as a demo visitor (sample with label).
 ## 2026-12-09 · Testing fix: the phone reader no longer flashes its bars while scrolling
 
 **Tester report (owner, 9 Dec, phone video):** scrolling a Marathi Dravyaguna book, the top bar kept flashing on and off and the page jumped. The "Your first win" tip also stayed on screen while reading.
