@@ -4,6 +4,32 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fixes: a real alarm on the focus timer; older books get their chapters back
+
+### Focus timer alarm
+**Owner (9 Dec):** the focus timer works, but a student who is somewhere else isn't reminded that the study block or break is over.
+
+**Cause:** the reminder was one very quiet 0.2-second beep. Its notification used a form that Android Chrome doesn't support, so on phones it never appeared.
+
+**Built:**
+- **A proper alarm:** three rising notes, played twice, with the phone vibrating. It rings again every 15 seconds for up to 2 minutes, until the student answers it ("Resume studying" or "Dismiss").
+- **A phone notification that works on Android:** "Study block finished" or "Break is over". It stays until tapped, vibrates, and opens the timer when tapped.
+- **The screen stays on during a running session** (it turns off again when paused or ended), so the countdown and alarm stay on time.
+- A line on the timer explains this. It says if notifications are blocked for the site.
+
+**Limits of a web app:** if the student switches to another app for a long time or locks the phone, the phone may delay the page. The notification then arrives up to about a minute late. A guaranteed alarm with the screen off would need the app's own installable version or push messages.
+
+### Older books get their chapters back
+**Owner (9 Dec):** "This chapter" and "Whole book" still gave the same sheet for the 133-page book.
+
+**Cause:** the book was added before the 9 Dec chapter fix, so its saved chapter list still had one "chapter" for all 133 pages.
+
+**Fixed:** when a book of 20 or more pages opens with only one chapter, the reader quietly re-reads its contents once and saves the better chapter list. The book's text, notes and highlights are not touched. There's no need to remove and add the book again.
+
+**Checked:** 5 new alarm tests (rings and vibrates, vibrates without sound, Android-style notification, nothing when notifications are blocked, screen kept on). 800 of 801 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean. On a 360 px screen, the timer starts and shows the alarm note.
+
+---
+
 ## 2026-12-09 · Testing: unlimited AI helps on the Preview site only
 
 **Owner (9 Dec):** "We want unlimited use of AI to test this. So we don't want 5 AI helps."

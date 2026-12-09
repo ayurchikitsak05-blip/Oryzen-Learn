@@ -1,5 +1,6 @@
 "use client";
 
+import { ALARM_MAX_RINGS, ALARM_REPEAT_MS, keepScreenAwake, ringOnce, showAlarmNotification } from "@/lib/study/alarm";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -64,35 +65,19 @@ function writeStoredSchedule(schedule: StudySchedule) {
   writePrivateString(SCHEDULE_STORAGE_KEY, JSON.stringify({ version: 1, schedule }));
 }
 
-function playChime(contextRef: React.MutableRefObject<AudioContext | null>) {
+function audioFor(contextRef: React.MutableRefObject<AudioContext | null>): AudioContext | null {
   try {
-    const context =
-      contextRef.current ?? new AudioContext();
+    const context = contextRef.current ?? new AudioContext();
     contextRef.current = context;
-    void context.resume();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.frequency.value = 624;
-    gain.gain.value = 0.04;
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.2);
+    return context;
   } catch {
-    // Visual alert still carries the reminder when audio is unavailable.
+    return null;
   }
 }
 
 function notify(alert: ScheduleAlert) {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
-    return;
-  }
-  try {
-    const copy = ALERT_COPY[alert];
-    new Notification(copy.title, { body: copy.body });
-  } catch {
-    // The on-screen alert remains when the browser blocks notifications.
-  }
+  const copy = ALERT_COPY[alert];
+  void showAlarmNotification(copy.title, copy.body);
 }
 
 function RecommendationsCard({
@@ -236,11 +221,52 @@ export function StudySchedulerCard({
       if (alertKeyRef.current === key) return;
       alertKeyRef.current = key;
       setAlert(caught.alert);
-      playChime(audioRef);
       notify(caught.alert);
     }, 250);
     return () => window.clearInterval(timer);
   }, [ready, schedule.phase]);
+
+  // The alarm rings now and every 15 seconds (for 2 minutes) until the student answers it.
+  useEffect(() => {
+    if (!alert) return;
+    let rings = 0;
+    const ring = () => {
+      rings += 1;
+      ringOnce(audioFor(audioRef));
+    };
+    ring();
+    const timer = window.setInterval(() => {
+      if (rings >= ALARM_MAX_RINGS) {
+        window.clearInterval(timer);
+        return;
+      }
+      ring();
+    }, ALARM_REPEAT_MS);
+    return () => window.clearInterval(timer);
+  }, [alert]);
+
+  const sessionRunning = (schedule.phase === "focus" || schedule.phase === "break") && !isSchedulePaused(schedule);
+  // Screen stays on during a running session, so the countdown and alarm stay on time.
+  useEffect(() => {
+    if (!sessionRunning) return;
+    let lock: Awaited<ReturnType<typeof keepScreenAwake>> = null;
+    let stopped = false;
+    const acquire = async () => {
+      if (stopped || (lock && !lock.released)) return;
+      lock = await keepScreenAwake();
+      if (stopped && lock) void lock.release().catch(() => undefined);
+    };
+    void acquire();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void acquire();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (lock) void lock.release().catch(() => undefined);
+    };
+  }, [sessionRunning]);
 
   const running = schedule.phase === "focus" || schedule.phase === "break";
   const paused = isSchedulePaused(schedule);
@@ -370,9 +396,8 @@ export function StudySchedulerCard({
           <button
             type="button"
             onClick={() => {
-              const context = audioRef.current ?? new AudioContext();
-              audioRef.current = context;
-              void context.resume();
+              // Unlock sound on this tap (phones only allow audio after a tap).
+              void audioFor(audioRef)?.resume();
               if (typeof Notification !== "undefined" && Notification.permission === "default") {
                 void Notification.requestPermission();
               }
@@ -458,6 +483,14 @@ export function StudySchedulerCard({
           </button>
         )}
       </div>
+
+      <p className="mt-3 text-xs leading-relaxed text-muted" data-testid="scheduler-alarm-note">
+        When a study block or break ends, an alarm rings and the phone vibrates until you answer it. The screen stays
+        on during a session.{" "}
+        {mounted && typeof Notification !== "undefined" && Notification.permission === "denied"
+          ? "Notifications are blocked for this site, so the alarm can only ring while Oryzen is open."
+          : "Allow notifications when asked, so you're reminded even in another app."}
+      </p>
 
       {alert && (
         <div
