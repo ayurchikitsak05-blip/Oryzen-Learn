@@ -4,6 +4,21 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: the phone reader no longer flashes its bars while scrolling
+
+**Tester report (owner, 9 Dec, phone video):** scrolling a Marathi Dravyaguna book, the top bar kept flashing on and off and the page jumped. The "Your first win" tip also stayed on screen while reading.
+
+**Cause:** hiding the bars makes the book area taller. The phone's browser reported that resize as a small scroll up, which brought the bars back. Bringing them back made the area shorter, which counted as a scroll down, and the loop repeated.
+
+**Fixed:**
+- After the bars hide or show, the reader waits a moment and ignores the resize before it listens to scrolling again. The browser is also told not to turn the resize into a scroll.
+- A slightly longer scroll is now needed before the bars hide or show.
+- While reading with the bars hidden, the "Your first win" tip and the file-status line hide too. They come back with the bars.
+
+**Checked:** at 360 px, a slow 720 px scroll down flipped the bars once, and a scroll up flipped them back once (before the fix this looped). Reader tests pass and the type check is clean.
+
+---
+
 ## 2026-12-09 · Testing fix: the age page now moves on after Continue
 
 **Tester report (owner, 9 Dec, phone):** on "When were you born?", tapping Continue saved the date, but the page stayed where it was, with no way to go ahead.
