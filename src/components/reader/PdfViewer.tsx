@@ -2139,6 +2139,7 @@ export default function PdfViewer({
       <TransformDialog
         open={transformOpen}
         pdfDocument={activeDoc}
+        activePage={activePage}
         onClose={() => setTransformOpen(false)}
       />
     </div>

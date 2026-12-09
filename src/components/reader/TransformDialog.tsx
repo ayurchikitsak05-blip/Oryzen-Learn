@@ -1,89 +1,95 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { notifyAiHelpUsed } from "@/components/ai/AiHelpsLeft";
-import { X } from "lucide-react";
+import { BookOpen, FileText, Library, X } from "lucide-react";
 import type { AiGatewayExecutionResult } from "@/lib/ai/gateway";
 import type { LocalPdfDocumentRecord } from "@/lib/reader/storage";
+import { bookScope, chapterScope, pageScope, type StudyScope } from "@/lib/reader/study-scope";
 import {
-  boundChapterSlice,
-  chunksForChapter,
-  composeChapterRevisionSheet,
-  countTransformedChapters,
+  composeScopeRevisionSheet,
   editionFromLensRevision,
-  listTransformChapters,
   readTransformEdition,
+  scopeCandidateChunks,
+  scopeSheetTitle,
   writeTransformEdition,
   type TransformChapterEdition,
 } from "@/lib/reader/transform";
 
+type SheetScopeKind = "page" | "chapter" | "book";
+
+const SCOPE_CHOICES: Array<{ kind: SheetScopeKind; label: string; icon: typeof FileText }> = [
+  { kind: "page", label: "This page", icon: FileText },
+  { kind: "chapter", label: "This chapter", icon: BookOpen },
+  { kind: "book", label: "Whole book", icon: Library },
+];
+
+/**
+ * Revision sheet for the page, chapter or whole book the student picks (owner, 9 Dec 2026:
+ * "all three options should be there, and the sheet should be made from the selected one").
+ */
 export default function TransformDialog({
   open,
   pdfDocument,
+  activePage = 1,
   onClose,
 }: {
   open: boolean;
   pdfDocument: LocalPdfDocumentRecord | null;
+  /** The page the student is reading; "This page" and "This chapter" start from it. */
+  activePage?: number;
   onClose: () => void;
 }) {
-  const chapters = useMemo(
-    () => (pdfDocument ? listTransformChapters(pdfDocument) : []),
-    [pdfDocument]
-  );
-  const [selectedTitle, setSelectedTitle] = useState<string | null>(null);
+  const [kind, setKind] = useState<SheetScopeKind>("page");
   const [edition, setEdition] = useState<TransformChapterEdition | null>(null);
-  const [done, setDone] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [boundDocumentId, setBoundDocumentId] = useState(pdfDocument?.id ?? "");
+  const [boundKey, setBoundKey] = useState(`${pdfDocument?.id ?? ""}:${activePage}`);
   const liveDocumentId = useRef(pdfDocument?.id ?? null);
-  liveDocumentId.current = pdfDocument?.id ?? null;
-  if ((pdfDocument?.id ?? "") !== boundDocumentId) {
-    setBoundDocumentId(pdfDocument?.id ?? "");
-    setSelectedTitle(null);
+  useEffect(() => {
+    liveDocumentId.current = pdfDocument?.id ?? null;
+  }, [pdfDocument?.id]);
+  const key = `${pdfDocument?.id ?? ""}:${activePage}`;
+  if (key !== boundKey) {
+    setBoundKey(key);
     setEdition(null);
-    setDone(0);
     setBusy(false);
   }
 
-  const selected = chapters.find((chapter) => chapter.title === selectedTitle) ?? null;
+  const scopes = useMemo(() => {
+    const out: Record<SheetScopeKind, StudyScope | null> = { page: null, chapter: null, book: null };
+    if (!pdfDocument) return out;
+    out.page = pageScope(pdfDocument, activePage);
+    out.chapter = chapterScope(pdfDocument, activePage);
+    out.book = bookScope(pdfDocument, pdfDocument.title);
+    return out;
+  }, [pdfDocument, activePage]);
 
   if (!open) return null;
 
-  const refreshCount = () => {
-    if (!pdfDocument) return;
-    setDone(
-      countTransformedChapters(
-        pdfDocument.id,
-        chapters,
-        undefined,
-        pdfDocument.fileHash
-      )
-    );
+  const scope = scopes[kind];
+  const title = scope ? scopeSheetTitle(scope) : null;
+  const saved = pdfDocument && title ? readTransformEdition(pdfDocument.id, title, undefined, pdfDocument.fileHash) : null;
+  const shown = edition && edition.chapterTitle === title ? edition : null;
+
+  const pick = (next: SheetScopeKind) => {
+    setKind(next);
+    setEdition(null);
   };
 
   const generate = async () => {
-    if (!pdfDocument || !selected || busy) return;
-    const cached = readTransformEdition(
-      pdfDocument.id,
-      selected.title,
-      undefined,
-      pdfDocument.fileHash
-    );
-    if (cached) {
-      setEdition(cached);
-      refreshCount();
+    if (!pdfDocument || !scope || !title || busy) return;
+    if (saved) {
+      setEdition(saved);
       return;
     }
-
-    const chapterChunks = chunksForChapter(pdfDocument, selected);
-    const slice = boundChapterSlice(chapterChunks);
-    const localFallback = composeChapterRevisionSheet({
+    const localFallback = composeScopeRevisionSheet({
       documentId: pdfDocument.id,
       documentHash: pdfDocument.fileHash,
-      chapter: selected,
-      chunks: chapterChunks,
+      title,
+      pageNumber: scope.pageNumber,
+      text: scope.text,
     });
-
+    const chapterItem = { title, pageNumber: scope.pageNumber };
     setBusy(true);
     const requestedId = pdfDocument.id;
     try {
@@ -94,39 +100,35 @@ export default function TransformDialog({
         body: JSON.stringify({
           documentId: pdfDocument.id,
           documentHash: pdfDocument.fileHash,
-          pageNumber: selected.pageNumber,
-          sectionHeading: selected.title,
-          selectedText: slice.selectedText,
+          pageNumber: scope.pageNumber,
+          sectionHeading: title,
+          selectedText: scope.text,
           lensType: "high_yield_revision",
-          activePageText: slice.selectedText,
-          candidateChunks: slice.candidateChunks,
+          activePageText: scope.text,
+          candidateChunks: scopeCandidateChunks(pdfDocument, scope.pages),
         }),
       });
       notifyAiHelpUsed();
-      const data = (await response.json()) as AiGatewayExecutionResult & {
-        error?: string;
-      };
+      const data = (await response.json()) as AiGatewayExecutionResult & { error?: string };
       const fromServer = data.payload
         ? editionFromLensRevision({
             documentId: pdfDocument.id,
             documentHash: pdfDocument.fileHash,
-            chapter: selected,
+            chapter: chapterItem,
             payload: data.payload,
           })
         : null;
       if (liveDocumentId.current !== requestedId) return;
-      const next = writeTransformEdition(fromServer ?? localFallback);
-      setEdition(next);
-      refreshCount();
+      setEdition(writeTransformEdition(fromServer ?? localFallback));
     } catch {
       if (liveDocumentId.current !== requestedId) return;
-      const next = writeTransformEdition(localFallback);
-      setEdition(next);
-      refreshCount();
+      setEdition(writeTransformEdition(localFallback));
     } finally {
       if (liveDocumentId.current === requestedId) setBusy(false);
     }
   };
+
+  const busyLabel = kind === "page" ? "Preparing this page…" : kind === "chapter" ? "Preparing this chapter…" : "Preparing the whole book…";
 
   return (
     <div
@@ -156,61 +158,61 @@ export default function TransformDialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-sm leading-relaxed text-muted">
-          One chapter at a time, from text already on this device. The original PDF is never overwritten.
-        </p>
-        <p className="mt-2 text-xs text-muted" data-testid="transform-progress">
-          {done} of {chapters.length} chapters ready
-        </p>
-        <div className="mt-4 space-y-2">
-          {chapters.map((chapter) => (
-            <button
-              key={`${chapter.title}-${chapter.pageNumber}`}
-              type="button"
-              onClick={() => {
-                setSelectedTitle(chapter.title);
-                setEdition(
-                  pdfDocument
-                    ? readTransformEdition(
-                        pdfDocument.id,
-                        chapter.title,
-                        undefined,
-                        pdfDocument.fileHash
-                      )
-                    : null
-                );
-              }}
-              className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm ${
-                selectedTitle === chapter.title
-                  ? "bg-selected text-heading"
-                  : "text-ink hover:bg-beige-2"
-              }`}
-            >
-              <span>{chapter.title}</span>
-              <span className="text-xs text-muted">p. {chapter.pageNumber}</span>
-            </button>
-          ))}
+        <p className="text-sm leading-relaxed text-muted">Make a revision sheet from:</p>
+        <div className="mt-3 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Revision sheet from">
+          {SCOPE_CHOICES.map((choice) => {
+            const Icon = choice.icon;
+            const selected = kind === choice.kind;
+            const available = Boolean(scopes[choice.kind]);
+            return (
+              <button
+                key={choice.kind}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={!available}
+                onClick={() => pick(choice.kind)}
+                data-testid={`transform-scope-${choice.kind}`}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border px-2 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                  selected ? "border-accent bg-selected text-heading" : "border-line text-ink hover:bg-beige-2"
+                }`}
+              >
+                <Icon className="h-5 w-5 text-accent" aria-hidden="true" />
+                {choice.label}
+              </button>
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs text-muted" data-testid="transform-scope-label">
+          {scope
+            ? kind === "page"
+              ? `Page ${activePage}, the page you're reading.`
+              : kind === "chapter"
+                ? `${scope.label}${scope.pages.from !== scope.pages.to ? ` (pages ${scope.pages.from}–${scope.pages.to})` : ""}.`
+                : `All ${pdfDocument?.pageCount ?? ""} pages, summed up.`
+            : "This part has no readable text. Try another page."}
+        </p>
         <button
           type="button"
           data-testid="transform-generate"
-          disabled={!selected || busy}
+          disabled={!scope || busy}
           onClick={() => void generate()}
-          className="btn-primary mt-4 text-sm disabled:opacity-40"
+          className="btn-primary mt-4 w-full text-sm disabled:opacity-40"
         >
-          {busy ? "Preparing chapter…" : "Make revision sheet"}
+          {busy ? busyLabel : saved && !shown ? "Show revision sheet" : "Make revision sheet"}
         </button>
-        {edition ? (
+        <p className="mt-2 text-xs text-muted">Made from your book&apos;s own text. The original PDF is never changed.</p>
+        {shown ? (
           <div data-testid="transform-edition" className="mt-4 space-y-3">
-            <h3 className="font-display text-base text-heading">{edition.chapterTitle}</h3>
-            <p className="text-sm leading-relaxed text-ink">{edition.summary}</p>
+            <h3 className="font-display text-base text-heading">{shown.chapterTitle}</h3>
+            <p className="text-sm leading-relaxed text-ink">{shown.summary}</p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
-              {edition.keyPoints.map((item) => (
+              {shown.keyPoints.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
-              {edition.selfCheck.map((item) => (
+              {shown.selfCheck.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ol>

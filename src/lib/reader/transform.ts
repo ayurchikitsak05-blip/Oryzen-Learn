@@ -203,3 +203,53 @@ export function countTransformedChapters(
     Boolean(lookupEdition(map, documentId, chapter.title, edition, documentHash))
   ).length;
 }
+
+/** Name of a revision sheet for a page, chapter or whole-book scope (also its cache key). */
+export function scopeSheetTitle(scope: { kind: string; label: string; pages: { from: number; to: number } }): string {
+  if (scope.kind === "page") return `Page ${scope.pages.from}`;
+  if (scope.kind === "book") return `Whole book: ${scope.label}`;
+  return scope.label;
+}
+
+/** The book's own passages inside the scope's pages, for the answer's citations. */
+export function scopeCandidateChunks(
+  document: Pick<LocalPdfDocumentRecord, "chunks">,
+  pages: { from: number; to: number }
+): CitationReadyChunk[] {
+  const inside = document.chunks.filter((chunk) => chunk.page_number >= pages.from && chunk.page_number <= pages.to);
+  if (inside.length <= TRANSFORM_CHAPTER_MAX_CHUNKS) return inside;
+  // Spread the picks across the range so a long chapter or book isn't only its first pages.
+  const step = inside.length / TRANSFORM_CHAPTER_MAX_CHUNKS;
+  return Array.from({ length: TRANSFORM_CHAPTER_MAX_CHUNKS }, (_, index) => inside[Math.floor(index * step)]);
+}
+
+/** A revision sheet made on the device, used when the study helper can't answer. */
+export function composeScopeRevisionSheet(params: {
+  documentId: string;
+  documentHash?: string;
+  title: string;
+  pageNumber: number;
+  text: string;
+}): TransformChapterEdition {
+  const text = params.text.slice(0, TRANSFORM_CHAPTER_MAX_CHARS * 2);
+  const sentences = splitPassageSentences(text);
+  const phrases = extractKeyPhrases(text, 4);
+  return {
+    documentId: params.documentId,
+    documentHash: params.documentHash,
+    chapterTitle: params.title,
+    pageNumber: params.pageNumber,
+    edition: TRANSFORM_EDITION,
+    summary: excerptForDisplay(sentences[0] ?? (text || params.title), 220),
+    keyPoints: [
+      excerptForDisplay(sentences[0] ?? phrases[0] ?? params.title, 140),
+      excerptForDisplay(sentences[1] ?? phrases[1] ?? "Restate the main idea in your own words.", 140),
+      excerptForDisplay(sentences[2] ?? phrases[2] ?? "Name one supporting term.", 140),
+    ],
+    selfCheck: [
+      `In one sentence, what is “${params.title}” about?`,
+      "Give one example using only these pages.",
+    ],
+    createdAt: new Date().toISOString(),
+  };
+}
