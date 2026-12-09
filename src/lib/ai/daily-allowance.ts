@@ -20,6 +20,23 @@ export const MONTHLY_CAP_MESSAGE =
 
 export type AllowancePlan = keyof typeof DAILY_AI_HELPS;
 
+/**
+ * Testing on Preview (owner, 9 Dec 2026: "we want unlimited use of AI to test this").
+ * On the Preview site only, the daily limit is lifted and the monthly safety net is raised.
+ * Production (VERCEL_ENV "production") and local runs keep the real limits.
+ */
+export const TESTING_DAILY_AI_HELPS = 1000;
+export const TESTING_MONTHLY_AI_CAP_INR = 1000;
+
+export function aiTestingUnlimited(env: string | undefined = process.env.VERCEL_ENV): boolean {
+  return env === "preview";
+}
+
+/** The monthly safety net for this plan, raised while testing on Preview. */
+export function monthlyCapInr(plan: AllowancePlan, testing: boolean = aiTestingUnlimited()): number {
+  return testing ? TESTING_MONTHLY_AI_CAP_INR : MONTHLY_AI_CAP_INR[plan];
+}
+
 export function allowancePlanFor(accessStatus: string | null | undefined): AllowancePlan {
   return accessStatus === "active_paid" || accessStatus === "class_sponsored" ? "pro" : "free";
 }
@@ -75,11 +92,17 @@ export interface AllowanceStatus {
   limit: number;
   used: number;
   left: number;
+  /** True on the Preview site, where AI helps are unlimited for testing. */
+  testing?: boolean;
 }
 
-export function allowanceStatus(plan: AllowancePlan, used: number): AllowanceStatus {
-  const limit = DAILY_AI_HELPS[plan];
-  return { plan, limit, used, left: Math.max(0, limit - used) };
+export function allowanceStatus(
+  plan: AllowancePlan,
+  used: number,
+  testing: boolean = aiTestingUnlimited()
+): AllowanceStatus {
+  const limit = testing ? TESTING_DAILY_AI_HELPS : DAILY_AI_HELPS[plan];
+  return { plan, limit, used, left: Math.max(0, limit - used), ...(testing ? { testing: true } : {}) };
 }
 
 export function canSpendHelp(status: AllowanceStatus, lensType: string): boolean {

@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasUsableGeminiKey } from "@/lib/ai/gemini-structured";
+import { aiTestingUnlimited } from "@/lib/ai/daily-allowance";
 
 /**
  * Handwritten notes → typed notes (owner, 5 Dec 2026). The student's photos or scanned pages
@@ -50,9 +51,11 @@ export async function POST(request: NextRequest) {
     .gte("created_at", since);
   if (logError) return NextResponse.json({ error: "Typing out notes isn't switched on here yet." }, { status: 503 });
   const used = (rows ?? []).reduce((sum: number, row: { pages: number }) => sum + row.pages, 0);
-  if (used + images.length > PAGES_PER_DAY) {
+  // Unlimited while testing on the Preview site; Production keeps 10 pages a day.
+  const pagesPerDay = aiTestingUnlimited() ? 1000 : PAGES_PER_DAY;
+  if (used + images.length > pagesPerDay) {
     return NextResponse.json(
-      { error: `You can type out ${PAGES_PER_DAY} handwritten pages a day (${Math.max(0, PAGES_PER_DAY - used)} left today). You can also type or paste notes.` },
+      { error: `You can type out ${pagesPerDay} handwritten pages a day (${Math.max(0, pagesPerDay - used)} left today). You can also type or paste notes.` },
       { status: 429 }
     );
   }

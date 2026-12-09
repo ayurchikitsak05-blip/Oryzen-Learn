@@ -29,6 +29,7 @@ async function loadAllowance(): Promise<AllowanceStatus | null> {
 }
 
 export function helpsLeftText(allowance: AllowanceStatus): string {
+  if (allowance.testing) return "Testing site: AI helps are unlimited";
   if (allowance.left <= 0) return "No AI helps left today. Saved answers, reading and practice still work.";
   return `${allowance.left} of ${allowance.limit} AI helps left today · saved answers are free`;
 }
