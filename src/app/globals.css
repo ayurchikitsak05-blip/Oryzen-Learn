@@ -608,7 +608,8 @@ html[data-motion="off"] .grow-bar { animation: none; }
    aside so the page fills the screen; scrolling up brings them back (PdfViewer sets this). */
 @media (max-width: 639px) {
   html[data-reader-immersive="on"] [data-app-header],
-  html[data-reader-immersive="on"] [data-testid="public-demo-banner"] {
+  html[data-reader-immersive="on"] [data-testid="public-demo-banner"],
+  html[data-reader-immersive="on"] [data-reader-tip] {
     display: none;
   }
   html[data-reader-immersive="on"] [data-app-bottom-nav] {
@@ -616,5 +617,9 @@ html[data-motion="off"] .grow-bar { animation: none; }
   }
   html[data-reader-immersive="on"] [data-app-root] {
     padding-bottom: 0 !important;
+  }
+  /* The book area resizes when the bars hide; don't let the browser turn that into a scroll. */
+  [data-testid="pdf-scroll-host"] {
+    overflow-anchor: none;
   }
 }

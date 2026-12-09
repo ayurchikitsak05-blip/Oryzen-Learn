@@ -94,6 +94,7 @@ function ReaderStudio() {
           <div
             role="note"
             data-testid="reader-explain-tip"
+            data-reader-tip
             className="mx-4 mt-3 flex shrink-0 items-start gap-3 rounded-2xl border border-line bg-beige-2 px-4 py-3 text-sm leading-relaxed text-ink"
           >
             {tipKind === "diagram" ? (
