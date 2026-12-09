@@ -4,6 +4,23 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: Learn from Videos starts with your own lectures, not an unrelated sample video
+
+**Tester report (owner, 9 Dec, phone video):** opening Learn from Videos showed "Mechanics Lec 1: Newton's Laws" by Prof. A. Mehta, but the video that played was an unrelated "YouTube Developers Live" clip. It jumped to 4:18 and said the lecture was 6:00 long, while the video is 22:24.
+
+**Cause:** the page always opened on a built-in sample lecture made during development. The sample uses a stand-in video with example notes, a fixed 6-minute length and a fixed start at 4:18. Real students saw it before adding anything of their own.
+
+**Fixed:**
+- **Real students see only their own lectures.** A new student sees "Add your first lecture": tap Share on YouTube, copy the link, paste it and tap Load. A returning student opens on their most recent saved lecture. The video area stays empty until a link is loaded, instead of playing a stand-in.
+- **The sample stays only for demo visitors.** It is labelled "Demo · Sample notes. The video is a stand-in."
+- **Lectures start at 0:00, and the length shown is the video's real length.** This works for YouTube and for local video files. Before, every added lecture was assumed to be 60 minutes long.
+- **A link that isn't from YouTube now gets a clear message** instead of nothing happening.
+- **The link icon no longer covers the first letter** in the paste box.
+
+**Checked:** 4 new tests cover the player (empty start, loading a youtu.be link, a non-YouTube link, the real length). 779 of 780 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean. Opened at 360 px as a student (start card, empty player) and as a demo visitor (sample with label).
+
+---
+
 ## 2026-12-09 · Testing fix: the age page now moves on after Continue
 
 **Tester report (owner, 9 Dec, phone):** on "When were you born?", tapping Continue saved the date, but the page stayed where it was, with no way to go ahead.
