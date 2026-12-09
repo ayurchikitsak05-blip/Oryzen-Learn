@@ -4,6 +4,16 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: "Add" book button on the reading screen
+
+**Owner (9 Dec, phone):** adding a book was only inside the reader's "⋯" menu. It should be visible on the reading screen itself, so one tap asks for the book.
+
+**Built:** the reader's top bar on phones now has an **Add** button (a book-and-plus icon with the word "Add") next to "⋯". One tap opens the phone's file picker, and the chosen PDF opens in the reader. To make room, the page arrows are a little narrower and the book name drops its small icon; the full name is still shown in Book tools.
+
+**Checked:** 1 new test (Add opens the file picker). At 360 px, the bar fits on one line and tapping Add opened the file picker. The type check is clean.
+
+---
+
 ## 2026-12-09 · Testing fix: "Add another book" right on Today
 
 **Owner (9 Dec, phone):** Today shows the book you were reading, but there is no obvious way to add another book. It should be easy to see.

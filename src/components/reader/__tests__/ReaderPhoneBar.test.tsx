@@ -75,6 +75,12 @@ describe("phone reader bar", () => {
     expect(props.onSwitch).toHaveBeenCalledWith("b");
   });
 
+  it("shows Add on the bar itself, which opens the file picker", () => {
+    const props = setup();
+    fireEvent.click(screen.getByTestId("reader-phone-add-book"));
+    expect(props.onOpenFile).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the file picker when no book is open yet", () => {
     const props = setup({ ready: false, title: "Open a PDF" });
     fireEvent.click(screen.getByTestId("reader-phone-title"));
