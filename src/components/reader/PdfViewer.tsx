@@ -76,6 +76,7 @@ import {
   isBlankAskQuestion,
 } from "@/lib/ai/ask-my-book";
 import TransformDialog from "@/components/reader/TransformDialog";
+import { ReaderPhoneBar } from "@/components/reader/ReaderPhoneBar";
 import { StudyScopeBar, StudySheet } from "@/components/reader/StudyScope";
 import { ShareToBook, SharedNotesBanner, SharedNotesPanel, useSharedNotes } from "@/components/shared-notes/SharedNotes";
 import { isSharedKind, notesCovering } from "@/lib/shared-notes/types";
@@ -232,6 +233,8 @@ export default function PdfViewer({
   const [isMobile, setIsMobile] = useState(false);
   const [transformOpen, setTransformOpen] = useState(false);
   const [studyScope, setStudyScope] = useState<StudyScope | null>(null);
+  // Phones: the bars slide away while reading down the page and come back on scrolling up (9 Dec 2026).
+  const [phoneBarsHidden, setPhoneBarsHidden] = useState(false);
   // Pages and label of the last thing studied, for "Share with students who have this book".
   const [shareScope, setShareScope] = useState<{ label: string; from: number; to: number } | null>(null);
   const [sharedPanel, setSharedPanel] = useState<{ open: boolean; noteId: string | null; upload?: boolean }>({ open: false, noteId: null });
@@ -1398,6 +1401,58 @@ export default function PdfViewer({
     }
   }, [activeDoc, aiLoading, initialLens, readerUserId, scopeReady, sprintId]);
 
+  // Phones: scrolling down the book hides the bars, scrolling up (or reaching the top) brings
+  // them back. The app's top bar and bottom tabs follow via data-reader-immersive (globals.css).
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host || typeof window === "undefined" || !window.matchMedia) return;
+    const phone = window.matchMedia("(max-width: 639px)");
+    let last = host.scrollTop;
+    const onScroll = () => {
+      if (!phone.matches) return;
+      const top = host.scrollTop;
+      const delta = top - last;
+      if (top < 40) setPhoneBarsHidden(false);
+      else if (delta > 16) setPhoneBarsHidden(true);
+      else if (delta < -16) setPhoneBarsHidden(false);
+      if (Math.abs(delta) > 16 || top < 40) last = top;
+    };
+    host.addEventListener("scroll", onScroll, { passive: true });
+    return () => host.removeEventListener("scroll", onScroll);
+  }, [documentReady]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (phoneBarsHidden && !workspaceOpen) root.dataset.readerImmersive = "on";
+    else delete root.dataset.readerImmersive;
+    return () => {
+      delete root.dataset.readerImmersive;
+    };
+  }, [phoneBarsHidden, workspaceOpen]);
+
+  const openStudyScope = (kind: "page" | "chapter" | "book") => {
+    if (!activeDoc) return;
+    const scope =
+      kind === "page"
+        ? pageScope(activeDoc, activePage)
+        : kind === "chapter"
+          ? chapterScope(activeDoc, activePage)
+          : bookScope(activeDoc, activeDoc.title);
+    if (!scope) {
+      setUploadStatus("This page has no readable text to study. Try another page.");
+      return;
+    }
+    setSelectionUi(null);
+    setStudyScope(scope);
+  };
+
+  const toggleBookmarkHere = () => {
+    if (!activeDoc) return;
+    const chapter = activeDoc.chapters.find((item) => item.pageNumber <= activePage)?.title ?? `Page ${activePage}`;
+    setBookmarks(toggleBookmark({ documentId: activeDoc.id, pageNumber: activePage, label: chapter }, readerUserId));
+    void pushReaderAccountCopy(readerUserId);
+  };
+
   const closeWorkspace = () => {
     setWorkspaceOpen(false);
     setAiError(null);
@@ -1430,7 +1485,7 @@ export default function PdfViewer({
       </Suspense>
       <div
         data-testid="reader-toolbar"
-        className="relative flex w-full min-w-0 max-w-full shrink-0 flex-nowrap items-center gap-0.5 overflow-x-auto whitespace-nowrap *:shrink-0 border-b border-line px-1.5 py-1"
+        className="relative hidden w-full min-w-0 max-w-full shrink-0 flex-nowrap items-center gap-0.5 overflow-x-auto whitespace-nowrap *:shrink-0 border-b border-line px-1.5 py-1 sm:flex"
       >
         <label className="btn-secondary cursor-pointer px-2.5 py-1 text-[11px]">
           <FileUp className="h-4 w-4" />
@@ -1636,6 +1691,43 @@ export default function PdfViewer({
         </button>
       </div>
 
+      <ReaderPhoneBar
+        ready={documentReady}
+        hidden={phoneBarsHidden && !workspaceOpen}
+        title={activeDoc?.title ?? ""}
+        page={activePage}
+        totalPages={totalPages}
+        documents={documents.map((doc) => ({ id: doc.id, title: doc.title }))}
+        activeId={activeDoc?.id ?? null}
+        bookmarked={bookmarks.some((item) => item.pageNumber === activePage)}
+        fitMode={fitMode}
+        sharedCount={sharedNotes.notes.length}
+        canAddOwnNotes={sharedNotes.available}
+        onPrev={() => void handleGoToPage(activePage - 1)}
+        onNext={() => void handleGoToPage(activePage + 1)}
+        onOpenFile={() => fileInputRef.current?.click()}
+        onSwitch={(id) => {
+          const next = documents.find((doc) => doc.id === id);
+          if (next && next.id !== activeDoc?.id) void switchDocument(next);
+        }}
+        onContents={() => setContentsOpen(true)}
+        onPages={() => setGridOpen(true)}
+        onNotes={() => setAnnotationsOpen(true)}
+        onBookmark={toggleBookmarkHere}
+        onTransform={() => setTransformOpen(true)}
+        onAsk={() => openAskMyBook()}
+        onFit={(mode) => chooseFit(mode)}
+        onZoom={(delta) => {
+          setFitMode("custom");
+          setCustomZoom(clampFitZoom(zoomScale + delta));
+        }}
+        onResetZoom={() => chooseFit(anchorFitRef.current)}
+        onFullscreen={() => void toggleFullscreen()}
+        onStudy={openStudyScope}
+        onSharedNotes={() => setSharedPanel({ open: true, noteId: null })}
+        onAddOwnNotes={() => setSharedPanel({ open: true, noteId: null, upload: true })}
+      />
+
       {uploadStatus ? (
         <p
           data-testid="reader-upload-status"
@@ -1648,30 +1740,21 @@ export default function PdfViewer({
       ) : null}
 
       {documentReady && activeDoc && !workspaceOpen ? (
+        <div className="hidden sm:block">
         <StudyScopeBar
           disabled={aiLoading || activeDoc.chunks.length === 0}
-          onPick={(kind) => {
-            const scope =
-              kind === "page"
-                ? pageScope(activeDoc, activePage)
-                : kind === "chapter"
-                  ? chapterScope(activeDoc, activePage)
-                  : bookScope(activeDoc, activeDoc.title);
-            if (!scope) {
-              setUploadStatus("This page has no readable text to study. Try another page.");
-              return;
-            }
-            setSelectionUi(null);
-            setStudyScope(scope);
-          }}
+          onPick={openStudyScope}
         />
+        </div>
       ) : null}
       {documentReady && activeDoc && !workspaceOpen ? (
+        <div className={sharedNotes.notes.length === 0 || phoneBarsHidden ? "hidden sm:block" : undefined}>
         <SharedNotesBanner
           count={sharedNotes.notes.length}
           onOpen={() => setSharedPanel({ open: true, noteId: null })}
           onAddOwn={sharedNotes.available ? () => setSharedPanel({ open: true, noteId: null, upload: true }) : undefined}
         />
+        </div>
       ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -2020,6 +2103,17 @@ export default function PdfViewer({
           onJump={handleGoToPage}
           onClose={() => setAnnotationsOpen(false)}
         />
+      ) : null}
+      {phoneBarsHidden && !workspaceOpen && documentReady ? (
+        <button
+          type="button"
+          onClick={() => setPhoneBarsHidden(false)}
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-heading/90 px-4 text-xs font-semibold shadow-lg sm:hidden"
+          style={{ color: "var(--bg)" }}
+          data-testid="reader-phone-show-bars"
+        >
+          {activePage}/{totalPages} · Tools
+        </button>
       ) : null}
       {studyScope && activeDoc ? (
         <StudySheet

@@ -4,6 +4,32 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Book reader made for phones: one slim bar, and the bars step aside while reading
+
+**Owner (9 Dec):** "Make it slimmer for phones. In fact, make it appropriate for phone." On the 8 Dec phone check, the reader's toolbars filled about half a phone screen.
+
+**Built (phones only; tablets and computers are unchanged):**
+- **One slim bar (48 px) replaces the three toolbar rows.** It holds:
+  - the book name;
+  - ‹ page / total ›;
+  - a dark **Study** button (This page / This chapter / Whole book);
+  - a **⋯** button. A dot on it means classmates have shared notes for this book.
+- **⋯ opens "Book tools" as a sheet from the bottom.** It has large buttons in three groups:
+  - **This book:** Contents, Pages, Bookmark, My notes, Ask my book, Revision sheet, Shared notes, Add my notes.
+  - **View:** Fit page, Fit width, Full screen, Smaller, Bigger, Reset zoom.
+  - **Books:** switch to another book, or open another PDF.
+- **The bars step aside while reading.** Scrolling down the book hides the app's top bar, the bottom tabs, the demo notice and the slim bar, so the page fills the screen. Scrolling up, going back to the top, or tapping the small "3/40 · Tools" pill brings them back.
+- The extra Back row and the Learning Profile label are hidden on phones in the reader. The shared-notes banner shows only when there are shared notes.
+
+**Result:** on a 360 × 780 phone, the book used to start 332–471 px down the screen. It now starts at 280 px with the demo notice showing, and 24 px while reading.
+
+**Checked:**
+- 770 of 771 automated tests pass. The one failure is the known local-only cache-rls-policy test, which passes in CI. 4 new tests cover the phone bar.
+- The type check is clean.
+- Opened at 360 px with a 133-page book: nothing scrolls sideways; Study and Book tools open; the bars hide while scrolling down and come back on tapping Tools.
+
+---
+
 ## 2026-12-08 · "What is Oryzen Learn?": every feature explained as questions and answers
 
 **Owner (8 Dec):** when someone opens the app, they should understand what it does. Explain everything through questions ("What is Oryzen Learn? Does it include this?"), with clear answers that cover all the features.

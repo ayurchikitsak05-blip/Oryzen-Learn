@@ -70,8 +70,9 @@ function ReaderStudio() {
     <AppChrome
       subtitle="Read"
       maxWidthClass="max-w-none"
+      backOnPhone={false}
       actions={
-        <label className="shrink-0">
+        <label className="hidden shrink-0 sm:block">
           <span className="sr-only">Your Learning Profile</span>
           <select
             aria-label="Your Learning Profile"

@@ -29,6 +29,7 @@ export default function AppChrome({
   nav = "app",
   maxWidthClass = "max-w-6xl",
   showBack = true,
+  backOnPhone = true,
 }: {
   children: React.ReactNode;
   subtitle?: string;
@@ -37,6 +38,8 @@ export default function AppChrome({
   maxWidthClass?: string;
   /** When false, the shared Back control is omitted (page already has equivalent navigation). */
   showBack?: boolean;
+  /** False on pages with their own phone bar (the reader), so Back doesn't take a row on phones. */
+  backOnPhone?: boolean;
 }) {
   const pathname = usePathname() ?? "";
   const [navReady, setNavReady] = useState(false);
@@ -55,12 +58,12 @@ export default function AppChrome({
   }, [showAppNav]);
 
   return (
-    <div className={`flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas text-ink ${showAppNav ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0" : strict ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))]" : ""}`}>
+    <div data-app-root className={`flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas text-ink ${showAppNav ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0" : strict ? "pb-[calc(3.75rem+env(safe-area-inset-bottom))]" : ""}`}>
       <StudyActivityTracker active={showAppNav && isStudyPath(navPath)} />
       <div className="flex min-h-0 min-w-0 flex-1">
       {showAppNav ? <AppSidebar pathname={navPath} /> : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-canvas/92 backdrop-blur-md">
+      <header data-app-header className="sticky top-0 z-30 shrink-0 border-b border-line bg-canvas/92 backdrop-blur-md">
         <div
           className={`mx-auto flex min-h-12 w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1 md:flex-nowrap md:px-4 lg:gap-2 lg:px-6 ${showAppNav ? "lg:justify-end" : ""} ${maxWidthClass}`}
         >
@@ -94,7 +97,7 @@ export default function AppChrome({
       {showAppNav ? <PublicDemoBanner /> : null}
       {showAppNav ? <OwnerDemoBanner /> : null}
       {showAppNav && showBack ? (
-        <div className={`mx-auto flex w-full min-w-0 shrink-0 items-center px-3 pt-2 md:px-4 lg:px-6 ${maxWidthClass}`}>
+        <div className={`mx-auto w-full min-w-0 shrink-0 items-center px-3 pt-2 md:px-4 lg:px-6 ${backOnPhone ? "flex" : "hidden sm:flex"} ${maxWidthClass}`}>
           <AppBackButton />
         </div>
       ) : null}
@@ -106,7 +109,8 @@ export default function AppChrome({
       {showAppNav ? (
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md md:hidden pb-[env(safe-area-inset-bottom)]"
+          data-app-bottom-nav
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md transition-transform duration-200 md:hidden pb-[env(safe-area-inset-bottom)]"
         >
           <ul className="grid grid-cols-4">
             {APP_LINKS.map((link) => {

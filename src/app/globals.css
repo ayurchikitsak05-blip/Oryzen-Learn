@@ -491,15 +491,10 @@ html[data-experience="focus"] body {
   }
 }
 
-/* Phone reader controls wrap in the viewport. A utility-order conflict kept them on one overflowing row. */
-@media (max-width: 390px) {
+/* Phones use the slim reader bar (ReaderPhoneBar, 9 Dec 2026); the full toolbar is for wider screens. */
+@media (max-width: 639px) {
   [data-testid="reader-toolbar"] {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow-x: hidden;
+    display: none;
   }
   [data-testid="pdf-reading-canvas"] {
     max-width: 100%;
@@ -607,3 +602,19 @@ html[data-motion="off"] .ic .ic-bud{transform:none !important}
 html[data-motion="off"] .rise,
 html[data-motion="off"] .stamp-in,
 html[data-motion="off"] .grow-bar { animation: none; }
+
+
+/* Phone reader (9 Dec 2026): while reading down a book, the app's top bar and bottom tabs step
+   aside so the page fills the screen; scrolling up brings them back (PdfViewer sets this). */
+@media (max-width: 639px) {
+  html[data-reader-immersive="on"] [data-app-header],
+  html[data-reader-immersive="on"] [data-testid="public-demo-banner"] {
+    display: none;
+  }
+  html[data-reader-immersive="on"] [data-app-bottom-nav] {
+    transform: translateY(110%);
+  }
+  html[data-reader-immersive="on"] [data-app-root] {
+    padding-bottom: 0 !important;
+  }
+}
