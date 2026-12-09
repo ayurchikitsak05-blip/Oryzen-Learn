@@ -4,6 +4,20 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: Revision sheet from this page, this chapter or the whole book
+
+**Owner (9 Dec, phone):** the Revision sheet only listed chapters. A 133-page book showed as one "chapter", so there was no way to make a sheet for the page being read. The student should be able to choose a page, a chapter or the whole book, and get a sheet made from that choice.
+
+**Built:**
+- **Three large choices at the top: This page, This chapter, Whole book.** It starts on This page, the page the student is reading.
+- **A line under the choices says exactly what will be used:** "Page 5, the page you're reading", the chapter name with its page range, or "All 133 pages, summed up".
+- **The sheet is made only from the chosen part.** For a chapter or the whole book, the text is taken from across all its pages, not just the first few. It uses the same page, chapter and book detection as the Study button.
+- **Each sheet is saved.** Opening the same page, chapter or book again shows "Show revision sheet" and doesn't use another AI help.
+
+**Checked:** 5 new tests (all three choices shown; page-only text; chapter text from the right chapter only; whole-book text from start to end; a saved sheet doesn't ask again). Reader tests pass (117). The type check and lint are clean for these files. Checked at 360 px.
+
+---
+
 ## 2026-12-09 · Testing fix: "Add" book button on the reading screen
 
 **Owner (9 Dec, phone):** adding a book was only inside the reader's "⋯" menu. It should be visible on the reading screen itself, so one tap asks for the book.
