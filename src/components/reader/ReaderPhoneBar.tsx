@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   BookOpen,
+  BookPlus,
   Bookmark,
   ChevronLeft,
   ChevronRight,
@@ -138,16 +139,16 @@ export function ReaderPhoneBar(props: ReaderPhoneBarProps) {
           className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left text-sm font-semibold text-heading"
           data-testid="reader-phone-title"
         >
-          {props.ready ? <BookOpen className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" /> : <FileUp className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />}
+          {props.ready ? null : <FileUp className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />}
           <span className="truncate">{props.ready ? props.title : "Open a PDF"}</span>
         </button>
-        <button type="button" aria-label="Previous page" disabled={!props.ready || props.page <= 1} onClick={props.onPrev} className="inline-flex h-11 w-9 items-center justify-center rounded-lg text-heading disabled:opacity-30">
+        <button type="button" aria-label="Previous page" disabled={!props.ready || props.page <= 1} onClick={props.onPrev} className="inline-flex h-11 w-8 items-center justify-center rounded-lg text-heading disabled:opacity-30">
           <ChevronLeft className="h-5 w-5" />
         </button>
-        <span className="min-w-[3rem] text-center text-xs font-medium tabular-nums text-muted" data-testid="reader-phone-page">
+        <span className="min-w-[2.5rem] text-center text-xs font-medium tabular-nums text-muted" data-testid="reader-phone-page">
           {props.ready ? `${props.page}/${props.totalPages}` : "—"}
         </span>
-        <button type="button" aria-label="Next page" disabled={!props.ready || props.page >= props.totalPages} onClick={props.onNext} className="inline-flex h-11 w-9 items-center justify-center rounded-lg text-heading disabled:opacity-30">
+        <button type="button" aria-label="Next page" disabled={!props.ready || props.page >= props.totalPages} onClick={props.onNext} className="inline-flex h-11 w-8 items-center justify-center rounded-lg text-heading disabled:opacity-30">
           <ChevronRight className="h-5 w-5" />
         </button>
         <button
@@ -160,7 +161,20 @@ export function ReaderPhoneBar(props: ReaderPhoneBarProps) {
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Study
         </button>
-        <button type="button" aria-label="More" onClick={() => setSheet("more")} className="relative inline-flex h-11 w-10 items-center justify-center rounded-lg text-heading" data-testid="reader-phone-more">
+        {props.ready ? (
+          // Owner, 9 Dec 2026: adding a book must be visible on the reading screen, not inside ⋯.
+          <button
+            type="button"
+            aria-label="Add a book"
+            onClick={props.onOpenFile}
+            className="inline-flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-lg text-accent"
+            data-testid="reader-phone-add-book"
+          >
+            <BookPlus className="h-5 w-5" aria-hidden="true" />
+            <span className="text-[10px] font-semibold leading-none">Add</span>
+          </button>
+        ) : null}
+        <button type="button" aria-label="More" onClick={() => setSheet("more")} className="relative inline-flex h-11 w-9 items-center justify-center rounded-lg text-heading" data-testid="reader-phone-more">
           <MoreHorizontal className="h-5 w-5" />
           {props.sharedCount > 0 ? <span className="absolute right-2 top-2.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" /> : null}
         </button>
