@@ -214,11 +214,11 @@ export function pageScope(doc: DocLike, page: number): StudyScope | null {
   return { kind: "page", label: `Page ${page}`, text, pageNumber: page, pages: { from: page, to: page } };
 }
 
-export function chapterScope(doc: DocLike, page: number): StudyScope | null {
+export function chapterScope(doc: DocLike, page: number, maxChars = CHAPTER_MAX_CHARS): StudyScope | null {
   const chapter = chapterForPage(doc, page);
   if (!chapter) return null;
   // One part per page, so every page of the chapter is represented.
-  const text = sampleParts(textByPage(chapter.chunks), CHAPTER_MAX_CHARS);
+  const text = sampleParts(textByPage(chapter.chunks), maxChars);
   if (!text) return null;
   const title = compact(chapter.title).slice(0, 80);
   return {
@@ -230,7 +230,7 @@ export function chapterScope(doc: DocLike, page: number): StudyScope | null {
   };
 }
 
-export function bookScope(doc: DocLike, title: string): StudyScope | null {
+export function bookScope(doc: DocLike, title: string, maxChars = BOOK_MAX_CHARS): StudyScope | null {
   const chapters = studyChapters(doc);
   const parts =
     chapters.length > 1
@@ -239,7 +239,7 @@ export function bookScope(doc: DocLike, title: string): StudyScope | null {
           return chapter.named ? `${chapter.title}: ${body}` : body;
         })
       : textByPage(chapters[0]?.chunks ?? []);
-  const text = sampleParts(parts, BOOK_MAX_CHARS);
+  const text = sampleParts(parts, maxChars);
   if (!text) return null;
   const first = chapters[0]?.from ?? 1;
   const last = Math.max(first, chapters.at(-1)?.to ?? first, doc.pageCount);

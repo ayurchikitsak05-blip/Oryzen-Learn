@@ -111,7 +111,10 @@ export function tidyChapters(
     const letters = title.replace(/[^A-Za-z]/g, "");
     if (letters.length >= 4 && vowelShare(title) < 0.18) continue;
     const key = runningHeaderKey(chapter.title);
-    if (Math.max(headingPages.get(key)?.size ?? 0, seen.get(key) ?? 0) >= 3) continue;
+    // "Unit 1: The Cell" and "Unit 4: The Cell" are two chapters, not a running header:
+    // a numbered chapter word is kept even when the name repeats (tester book, 9 Dec 2026).
+    const numberedChapter = NUMBERED_CHAPTER.test(title);
+    if (!numberedChapter && Math.max(headingPages.get(key)?.size ?? 0, seen.get(key) ?? 0) >= 3) continue;
     out.push({ ...chapter, title });
   }
   return out;
@@ -141,6 +144,8 @@ export function repairStoredBookText<
     chunks: record.chunks.map((chunk) => ({ ...chunk, text: fixLine(chunk.text), section_heading: fixLine(chunk.section_heading) })),
   };
 }
+
+const NUMBERED_CHAPTER = /^(chapter|unit|part|module|section|adhyaya|lesson)\s*[-:.]?\s*(\d+|[ivxlcdm]+)\b/i;
 
 function runningHeaderKey(title: string): string {
   return title.replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();

@@ -73,3 +73,27 @@ describe("shifted-font text (publisher PDFs)", () => {
     expect(index.chunks.map((chunk) => chunk.text).join(" ")).toContain("Hypersecretion causes gigantism");
   });
 });
+
+describe("numbered chapters with repeated names", () => {
+  it("keeps Unit 1, Unit 4 and Unit 7 even though they share a name", () => {
+    const chapters = [
+      { title: "Unit 1: The Cell", pageNumber: 2 },
+      { title: "Unit 2: Tissues", pageNumber: 17 },
+      { title: "Unit 4: The Cell", pageNumber: 35 },
+      { title: "Unit 5: Tissues", pageNumber: 50 },
+      { title: "Unit 7: The Cell", pageNumber: 68 },
+      { title: "Unit 8: Tissues", pageNumber: 83 },
+    ];
+    expect(tidyChapters(chapters)).toHaveLength(6);
+  });
+
+  it("still drops a running page header that repeats", () => {
+    const chapters = [
+      { title: "306 PHARMACOLOGY FOR NURSES", pageNumber: 306 },
+      { title: "308 PHARMACOLOGY FOR NURSES", pageNumber: 308 },
+      { title: "310 PHARMACOLOGY FOR NURSES", pageNumber: 310 },
+      { title: "Chapter 12 Antibiotics", pageNumber: 305 },
+    ];
+    expect(tidyChapters(chapters).map((c) => c.title)).toEqual(["Chapter 12 Antibiotics"]);
+  });
+});
