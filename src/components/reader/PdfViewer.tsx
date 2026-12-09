@@ -120,6 +120,7 @@ import {
 } from "@/lib/reader/marks";
 import { ensureAccountVault, isAccountVaultUnlocked, lockAccountVault } from "@/lib/privacy/account-vault";
 import { fetchSignedInUser } from "@/lib/supabase/session";
+import { takePendingReaderUpload } from "@/lib/reader/pending-upload";
 import {
   SAMPLE_CHAPTER_FILE,
   SAMPLE_CHAPTER_TITLE,
@@ -872,6 +873,14 @@ export default function PdfViewer({
     });
   }, []);
 
+  // A book chosen with "Add another book" on Today: open it once the library has loaded.
+  useEffect(() => {
+    if (!scopeReady || libraryOpening) return;
+    const file = takePendingReaderUpload();
+    if (!file) return;
+    void uploadHandlerRef.current({ target: { files: [file] } } as unknown as React.ChangeEvent<HTMLInputElement>);
+  }, [libraryOpening, scopeReady]);
+
   const resolvedPrakritiDosha: Dosha =
     theme.cssVariable === "--theme-pitta"
       ? "Pitta"
@@ -1346,17 +1355,39 @@ export default function PdfViewer({
     if (!host || typeof window === "undefined" || !window.matchMedia) return;
     const phone = window.matchMedia("(max-width: 639px)");
     let last = host.scrollTop;
+    let hidden = false;
+    // Hiding or showing the bars resizes the book area, and the browser reports that as a
+    // scroll. Without a pause the bars flashed on and off in a loop (tester video, 9 Dec 2026).
+    let settleUntil = 0;
+    const setHidden = (next: boolean) => {
+      if (next === hidden) return;
+      hidden = next;
+      settleUntil = performance.now() + 450;
+      setPhoneBarsHidden(next);
+    };
     const onScroll = () => {
       if (!phone.matches) return;
       const top = host.scrollTop;
+      if (performance.now() < settleUntil) {
+        last = top;
+        return;
+      }
       const delta = top - last;
-      if (top < 40) setPhoneBarsHidden(false);
-      else if (delta > 16) setPhoneBarsHidden(true);
-      else if (delta < -16) setPhoneBarsHidden(false);
-      if (Math.abs(delta) > 16 || top < 40) last = top;
+      if (top < 40) setHidden(false);
+      else if (delta > 24) setHidden(true);
+      else if (delta < -24) setHidden(false);
+      if (Math.abs(delta) > 24 || top < 40) last = top;
     };
+    const onShowBars = () => {
+      hidden = false;
+      settleUntil = performance.now() + 450;
+    };
+    window.addEventListener("oryzen:reader-show-bars", onShowBars);
     host.addEventListener("scroll", onScroll, { passive: true });
-    return () => host.removeEventListener("scroll", onScroll);
+    return () => {
+      host.removeEventListener("scroll", onScroll);
+      window.removeEventListener("oryzen:reader-show-bars", onShowBars);
+    };
   }, [documentReady]);
 
   useEffect(() => {
@@ -1670,7 +1701,7 @@ export default function PdfViewer({
         <p
           data-testid="reader-upload-status"
           data-upload-token={uploadToken}
-          className="flex items-center gap-2 px-3 py-1 text-xs text-muted"
+          className={`items-center gap-2 px-3 py-1 text-xs text-muted ${phoneBarsHidden && !workspaceOpen ? "hidden sm:flex" : "flex"}`}
         >
           <FileCheck2 className="h-4 w-4 shrink-0" />
           <span>{uploadStatus}</span>
@@ -2045,7 +2076,10 @@ export default function PdfViewer({
       {phoneBarsHidden && !workspaceOpen && documentReady ? (
         <button
           type="button"
-          onClick={() => setPhoneBarsHidden(false)}
+          onClick={() => {
+            window.dispatchEvent(new Event("oryzen:reader-show-bars"));
+            setPhoneBarsHidden(false);
+          }}
           className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-heading/90 px-4 text-xs font-semibold shadow-lg sm:hidden"
           style={{ color: "var(--bg)" }}
           data-testid="reader-phone-show-bars"

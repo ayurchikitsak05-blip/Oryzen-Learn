@@ -6,7 +6,9 @@ import { DailyThought } from "@/components/hub/DailyThought";
 import { PinnedNotes } from "@/components/notes/StickyNotes";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, MessageCircle, Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { setPendingReaderUpload } from "@/lib/reader/pending-upload";
+import { ArrowRight, BookPlus, ChevronRight, MessageCircle, Play } from "lucide-react";
 import type { HomeContinuation } from "@/lib/hub/continuation";
 import { readFirstRunDraft } from "@/lib/onboarding/first-run";
 import { checkInToday, comebackMessage } from "@/lib/hub/comeback";
@@ -67,6 +69,7 @@ export function TodayHome({
   const comeback = comebackHidden ? null : comebackMessage(missedDays);
   const hasPlan = ready && Boolean(continuation.nextBlock);
   const hasBook = ready && Boolean(continuation.bookTitle);
+  const router = useRouter();
   // While the account opens (a few seconds after a reload), don't say "Add your first book".
   const bookLoading = record === "loading" || record === "opening";
   const studied = continuation.studiedMinutes;
@@ -121,7 +124,7 @@ export function TodayHome({
             data-testid="today-plan"
             className="card-soft rise overflow-hidden border-t-[3px] border-t-[#b08a68]"
           >
-            <div className="grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               <div className="space-y-4 p-5">
                 {record === "loading" ? (
                   <p className="text-base text-ink">Opening your study plan…</p>
@@ -204,6 +207,31 @@ export function TodayHome({
                         </Link>
                       )}
                     </div>
+                    {hasBook ? (
+                      // Tapping opens the phone's file picker right here; the reader then opens the book.
+                      <label
+                        data-testid="today-add-book"
+                        className="lift flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-accent/50 bg-beige-2/60 px-4 text-sm font-semibold text-heading focus-within:ring-2 focus-within:ring-accent sm:w-auto sm:max-w-sm"
+                      >
+                        <BookPlus className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          Add another book
+                          <span className="block text-xs font-normal text-muted">Choose a PDF of your textbook</span>
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          className="sr-only"
+                          data-testid="today-add-book-input"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            setPendingReaderUpload(file);
+                            router.push("/reader");
+                          }}
+                        />
+                      </label>
+                    ) : null}
                   </>
                 )}
               </div>
