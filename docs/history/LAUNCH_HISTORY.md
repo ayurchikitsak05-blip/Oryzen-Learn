@@ -4,6 +4,25 @@ A plain-language record of each change on the way to launch: what was wrong, wha
 
 ---
 
+## 2026-12-09 · Testing fix: the age page now moves on after Continue
+
+**Tester report (owner, 9 Dec, phone):** on "When were you born?", tapping Continue saved the date, but the page stayed where it was, with no way to go ahead.
+
+**Cause:** after sign-up the app opens the home page, and because no date of birth is saved yet, it is sent to the age page. The phone's browser remembered that detour. After Continue saved the date, the app moved on inside the browser, the browser replayed the remembered detour, and the student landed back on the same age page.
+
+**Fixed:**
+- After saving, the next page opens with a full page load, so the app checks again with the date in place:
+  - 18 or over: the page the student was going to (or Today);
+  - under 18: the parent step.
+- The same applies when a parent's agreement arrives on the waiting screen.
+- If the date of birth is already saved, opening the age page moves on by itself. Accounts that were stuck are freed.
+- The age page can never send a student back to itself.
+- "Saving…" stays on the button until the next page opens, so it doesn't look like nothing happened.
+
+**Checked:** 5 new tests cover the age page (adult, under-18, no loop, already saved, error and retry). 775 of 776 tests pass; the one failure is the known local-only cache-rls-policy test. The type check is clean.
+
+---
+
 ## 2026-12-09 · Book reader made for phones: one slim bar, and the bars step aside while reading
 
 **Owner (9 Dec):** "Make it slimmer for phones. In fact, make it appropriate for phone." On the 8 Dec phone check, the reader's toolbars filled about half a phone screen.

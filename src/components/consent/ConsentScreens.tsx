@@ -22,7 +22,23 @@ async function postConsent(body: Record<string, unknown>) {
 }
 
 function safeNext(value: string | null): string {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/auth") ? value : "/hub";
+  const ok =
+    value &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.startsWith("/auth") &&
+    !value.startsWith("/age-check") &&
+    !value.startsWith("/parent-consent");
+  return ok ? value : "/hub";
+}
+
+/**
+ * Leave the age or consent screen with a full page load. A client-side move can replay the
+ * browser's remembered "go to the age check" detour from before the answer was saved, which
+ * left students stuck on this page after tapping Continue (tester report, 9 Dec 2026).
+ */
+export function leaveConsentScreen(path: string) {
+  window.location.assign(path);
 }
 
 /** Month and year of birth. */
@@ -79,11 +95,32 @@ export function BirthMonthPicker({
 
 /** Asked once of every student: month and year of birth. */
 export function AgeCheck() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [value, setValue] = useState({ month: "", year: "" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Already answered (for example, saved earlier but the page didn't move on): go ahead.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/consent", { credentials: "same-origin" });
+        if (!response.ok || cancelled) return;
+        const json = (await response.json().catch(() => ({}))) as {
+          status?: { needsBirthMonth: boolean; minor: boolean; consented: boolean };
+        };
+        const status = json.status;
+        if (!status || status.needsBirthMonth || cancelled) return;
+        leaveConsentScreen(status.minor && !status.consented ? "/parent-consent" : safeNext(searchParams.get("next")));
+      } catch {
+        // Stay on the form; Continue still works.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   const submit = async () => {
     if (!value.month || !value.year || busy) return;
@@ -93,12 +130,13 @@ export function AgeCheck() {
       const { response, json } = await postConsent({ action: "age", birthMonth: `${value.year}-${value.month}` });
       if (!response.ok) {
         setMessage(String(json.error ?? "This couldn't be saved just now. Please try again."));
+        setBusy(false);
         return;
       }
-      router.replace(json.minor && !json.consented ? "/parent-consent" : safeNext(searchParams.get("next")));
+      // Keep "Saving…" showing while the next page loads.
+      leaveConsentScreen(json.minor && !json.consented ? "/parent-consent" : safeNext(searchParams.get("next")));
     } catch {
       setMessage("No connection. Please try again.");
-    } finally {
       setBusy(false);
     }
   };
@@ -157,7 +195,7 @@ export function ParentConsentWaiting() {
         return;
       }
       if (json.status.consented || !json.status.minor) {
-        router.replace("/hub");
+        leaveConsentScreen("/hub");
         return;
       }
       setStatus(json.status);
