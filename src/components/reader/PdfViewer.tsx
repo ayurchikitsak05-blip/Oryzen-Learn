@@ -873,6 +873,37 @@ export default function PdfViewer({
     });
   }, []);
 
+  // Books added before chapter detection improved (9 Dec 2026) can have a single "chapter"
+  // for the whole book, so "This chapter" equalled "Whole book". Re-read the contents once,
+  // quietly, and keep the better chapter list. The book's text and notes are not touched.
+  const chapterRepairTriedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const doc = activeDoc;
+    const bytes = activePdfBytes;
+    if (!doc || !bytes || doc.pageCount < 20 || doc.chapters.length > 1) return;
+    if (chapterRepairTriedRef.current.has(doc.id)) return;
+    chapterRepairTriedRef.current.add(doc.id);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const indexed = await parseAndIndexUploadedPdf({
+          bytes,
+          documentId: doc.chunks[0]?.document_id ?? doc.title,
+        });
+        if (cancelled || indexed.source !== "pdfjs" || indexed.chapters.length <= 1) return;
+        const updated = await updateLocalPdfMetadata(doc.id, { chapters: indexed.chapters });
+        if (cancelled || !updated) return;
+        setDocuments((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+        setActiveDoc((current) => (current && current.id === updated.id ? updated : current));
+      } catch {
+        // Keep the old chapter list; reading is unaffected.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDoc, activePdfBytes]);
+
   // A book chosen with "Add another book" on Today: open it once the library has loaded.
   useEffect(() => {
     if (!scopeReady || libraryOpening) return;
